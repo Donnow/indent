@@ -7,6 +7,35 @@ export default [
   },
   js.configs.recommended,
   {
+    files: ["shared/**/*.js"],
+    languageOptions: { globals: { crypto: "readonly" } },
+    rules: {
+      "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?![.]/[^/]+[.]js$)",
+              message: "共享模块只允许导入本目录中的模块",
+            },
+          ],
+        },
+      ],
+      "no-restricted-syntax": ["error", "ImportExpression"],
+    },
+  },
+  {
+    files: ["server/**/*.js"],
+    rules: { "no-restricted-imports": ["error", { patterns: ["**/src/**"] }] },
+  },
+  {
+    files: ["src/**/*.js"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: ["**/server/**"] }],
+    },
+  },
+  {
     files: ["src/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
@@ -28,7 +57,7 @@ export default [
     },
   },
   {
-    files: ["server/**/*.js"],
+    files: ["server/**/*.js", "scripts/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

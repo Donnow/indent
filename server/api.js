@@ -1,4 +1,4 @@
-import { validate } from "../src/model.js";
+import { validate } from "../shared/model.js";
 const encoder = new TextEncoder();
 export function safeEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -77,7 +77,7 @@ function statements(db, entries, rev, op) {
   flush();
   return out;
 }
-import { assemble } from "../src/wire.js";
+import { assemble } from "../shared/wire.js";
 export { assemble };
 async function page(db, since, offset) {
   // Bound responses by both bytes and count.

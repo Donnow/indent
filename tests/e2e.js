@@ -15,7 +15,7 @@ const server = createServer(async (req, res) => {
   const file = req.url === "/" ? "index.html" : req.url.slice(1);
   if (
     file === "index.html" ||
-    (/^(src|vendor)\/[\w./-]+$/.test(file) && !file.includes(".."))
+    (/^(src|shared|vendor)\/[\w./-]+$/.test(file) && !file.includes(".."))
   ) {
     try {
       const body = await readFile(file);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Outline, migrate, validate } from "../src/model.js";
+import { Outline, migrate, validate } from "../shared/model.js";
 import { parse, markdown, inline } from "../src/markdown.js";
 import { Heights } from "../src/window.js";
 const seed = () =>

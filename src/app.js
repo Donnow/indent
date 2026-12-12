@@ -1,9 +1,9 @@
 import { syncController } from "./sync.js";
 import { renderGrid } from "./grid.js";
-import { grid, fillGrid, fromTSV } from "./table-data.js";
+import { grid, fillGrid, fromTSV } from "../shared/table-data.js";
 import { formula } from "./formula.js";
 import { highlight } from "../vendor/highlight.js";
-import { Outline, make, migrate, validate } from "./model.js";
+import { Outline, make, migrate, validate } from "../shared/model.js";
 import { parse, markdown, fence, inline, esc } from "./markdown.js";
 import { WindowList } from "./window.js";
 import { openStore } from "./storage.js";

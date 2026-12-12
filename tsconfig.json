@@ -13,6 +13,11 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.js", "server/**/*.js", "types/**/*.d.ts"],
+  "include": [
+    "src/**/*.js",
+    "shared/**/*.js",
+    "server/**/*.js",
+    "types/**/*.d.ts"
+  ],
   "exclude": ["node_modules", "dist", "vendor"]
 }

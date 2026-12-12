@@ -52,6 +52,60 @@ async function client() {
   return p;
 }
 try {
+  const legacy = await browser.newPage();
+  await legacy.goto(new URL("/src/style.css", url).href);
+  await legacy.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open("wf-outline-1212", 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          const nodes = db.createObjectStore("nodes");
+          const rows = [
+            { id: "home", p: null, c: ["old"], t: "首页" },
+            { id: "old", p: "home", c: [], t: "升级前笔记" },
+          ];
+          for (const x of rows) nodes.put(x, x.id);
+          db.createObjectStore("meta").put(7, "rev");
+          db.createObjectStore("history").put(
+            { label: "旧提交", before: [] },
+            7,
+          );
+          db.createObjectStore("backup").put({ rows }, 7);
+        };
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          req.result.close();
+          resolve();
+        };
+      }),
+  );
+  const requests = [];
+  legacy.on("request", (req) => {
+    if (req.url().endsWith("/api/sync")) requests.push(req.url());
+  });
+  await legacy.goto(url);
+  await state(legacy, "仅本地");
+  await value(legacy, 0, "升级前笔记");
+  await row(legacy).fill("升级后笔记");
+  await saved(legacy);
+  assert.deepEqual(
+    await legacy.evaluate(async () => {
+      const { openStore } = await import("/src/storage.js");
+      const store = await openStore();
+      await store.load();
+      return [
+        store.revision(),
+        (await store.read("history", 7)).label,
+        (await store.read("backup", 7)).rows[1].t,
+        (await store.queue()).base.size,
+      ];
+    }),
+    [8, "旧提交", "升级前笔记", 0],
+  );
+  assert.deepEqual(requests, []);
+  await legacy.close();
+  console.log("旧版 IndexedDB 升级保留节点、历史和备份，默认不发送同步请求");
   const a = await client(),
     b = await client();
   await a.click("[title=首页]");

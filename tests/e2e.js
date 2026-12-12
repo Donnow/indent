@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 
 // Isolate browser fixtures from the user's development server and storage origin.
-const root = process.env.TEST_DIST ? "dist" : ".";
+const root = process.argv.includes("--dist") ? "dist" : ".";
 const types = {
   ".html": "text/html",
   ".css": "text/css",

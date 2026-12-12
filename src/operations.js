@@ -2,7 +2,7 @@ import { make } from "../shared/model.js";
 import { markdown } from "./markdown.js";
 
 /**
- * @param {ReturnType<typeof import("./state.js").createAppState>} app
+ * @param {import("../types/ui.d.ts").OperationState} app
  */
 export function createOperations(app) {
   function edit(x, props) {

@@ -18,7 +18,7 @@ const commands = [
 ];
 
 /**
- * @param {ReturnType<typeof import("./state.js").createAppState>} app
+ * @param {import("../types/ui.d.ts").BlockState} app
  * @param {ReturnType<typeof import("./operations.js").createOperations>} ops
  */
 export function createBlocks(app, ops) {

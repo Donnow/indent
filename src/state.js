@@ -46,9 +46,9 @@ export function createAppState(dom) {
     dirty: false,
     md: true,
     render: () => {},
-    /** @type {(x: any, field?: string, pos?: number) => HTMLTextAreaElement | undefined} */
+    /** @type {(x: import("../types/outline.d.ts").OutlineNode, field?: string, pos?: number) => HTMLTextAreaElement | undefined} */
     focusNode: () => undefined,
-    /** @type {(x: any, track?: boolean) => void} */
+    /** @type {(x: import("../types/outline.d.ts").OutlineNode, track?: boolean) => void} */
     go: () => {},
     get(id) {
       return app.model.rows.get(id);

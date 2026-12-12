@@ -3,7 +3,7 @@ import { markdown, parse } from "./markdown.js";
 import { dialog, download, el, elHtml, popup } from "./dom.js";
 
 /**
- * @param {ReturnType<typeof import("./state.js").createAppState>} app
+ * @param {import("../types/ui.d.ts").DialogState} app
  * @param {ReturnType<typeof import("./operations.js").createOperations>} ops
  * @param {ReturnType<typeof import("./blocks.js").createBlocks>} blocks
  */

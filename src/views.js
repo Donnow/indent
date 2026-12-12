@@ -1,6 +1,6 @@
 import { btn, el, elHtml, icon, popup } from "./dom.js";
 /**
- * @param {ReturnType<typeof import("./state.js").createAppState>} app
+ * @param {import("../types/ui.d.ts").ViewState} app
  * @param {ReturnType<typeof import("./operations.js").createOperations>} ops
  * @param {ReturnType<typeof import("./editor.js").createEditor>} ed
  * @param {ReturnType<typeof import("./dialogs.js").createDialogs>} dialogs

@@ -42,10 +42,10 @@ const icon = (k) =>
   ' d="' +
   paths[k] +
   '"/></svg>';
-function el(parent, tag, cls = "", html = "", click) {
+function el(parent, tag, cls = "", text = "", click) {
   let e = document.createElement(tag);
   e.className = cls;
-  e.innerHTML = html;
+  if (text) e.textContent = text;
   if (click)
     e.onclick = (ev) => {
       ev.stopPropagation();
@@ -54,8 +54,13 @@ function el(parent, tag, cls = "", html = "", click) {
   parent.append(e);
   return e;
 }
+function elHtml(parent, tag, cls = "", html = "", click) {
+  let e = el(parent, tag, cls, "", click);
+  e.innerHTML = html;
+  return e;
+}
 function btn(p, k, label, click, c = "") {
-  let b = el(p, "button", c, icon(k), click);
+  let b = elHtml(p, "button", c, icon(k), click);
   b.title = label;
   b.setAttribute("aria-label", label);
   return b;
@@ -233,7 +238,7 @@ function header() {
   for (let x = here(); x && x.p; x = parent(x)) chain.unshift(x);
   for (let x of chain) {
     crumb.insertAdjacentHTML("beforeend", icon("right"));
-    el(crumb, "button", "", esc(x.t) || "未命名", () => go(x));
+    el(crumb, "button", "", x.t || "未命名", () => go(x));
   }
   crumb.scrollLeft = crumb.scrollWidth;
   if (searching) {
@@ -276,7 +281,8 @@ function header() {
 function sidebar() {
   side.replaceChildren();
   function link(k, label, fn) {
-    el(side, "div", "nav", icon(k) + label, fn);
+    const item = elHtml(side, "div", "nav", icon(k), fn);
+    item.append(label);
   }
   link("search", "搜索", () => {
     searching = true;
@@ -306,22 +312,22 @@ function sidebar() {
     ))
       if (d) items.push({ id: x.id, d: d - 1, height: 32 });
   navList.reset(el(side, "div", "virtual"), items, (container, item) => {
-    if (item.group)
-      return el(
+    if (item.group) {
+      const section = elHtml(
         container,
         "div",
         "section",
-        icon(item.id === "*" ? "star" : "home") +
-          item.group +
-          "<b>" +
-          icon(item.hide ? "right" : "down") +
-          "</b>",
+        icon(item.id === "*" ? "star" : "home"),
         () => {
           if (item.id === "*") hideStars = !hideStars;
           else hideHome = !hideHome;
           sidebar();
         },
       );
+      section.append(item.group);
+      elHtml(section, "b", "", icon(item.hide ? "right" : "down"));
+      return section;
+    }
     const { id, favorite, d } = item,
       x = get(id),
       open = expanded.has(id);
@@ -340,7 +346,7 @@ function sidebar() {
         save();
       });
     else if (!favorite) el(row, "i");
-    el(row, "span", "", esc(x.t) || "未命名").dataset.label = id;
+    el(row, "span", "", x.t || "未命名").dataset.label = id;
     row.oncontextmenu = (e) => {
       e.preventDefault();
       menu(get(id), row);
@@ -640,7 +646,8 @@ function richBlock(body, x) {
     return true;
   }
   if (x.kind === "divider") {
-    const line = el(body, "button", "rule", "<hr>", () => exitBlock(id));
+    const line = el(body, "button", "rule", "", () => exitBlock(id));
+    el(line, "hr");
     line.title = "在分割线后新建节点";
     line.dataset.node = id;
     line.onkeydown = (ev) => {
@@ -657,7 +664,7 @@ function richBlock(body, x) {
     img.src = x.image;
     img.alt = x.t || "插图";
     img.onclick = () => {
-      const d = dialog(x.t ? esc(x.t) : "查看图片");
+      const d = dialog(x.t || "查看图片");
       d.classList.add("lightbox");
       d.append(img.cloneNode());
     };
@@ -1563,7 +1570,7 @@ function dialog(title) {
   return d;
 }
 function help() {
-  el(
+  elHtml(
     dialog("编辑帮助"),
     "div",
     "guide",
@@ -1650,13 +1657,11 @@ async function versions() {
         d,
         "button",
         "option",
-        esc(
-          new Date(h.time).toLocaleString() +
-            " · " +
-            h.label +
-            " 前  v" +
-            (rev - history.length + i),
-        ),
+        new Date(h.time).toLocaleString() +
+          " · " +
+          h.label +
+          " 前  v" +
+          (rev - history.length + i),
         async () => {
           const rows = new Map(base);
           for (let j = history.length - 1; j >= i; j--)
@@ -1673,7 +1678,7 @@ async function versions() {
       );
     }
   } catch (err) {
-    el(d, "p", "", "历史不可用：" + esc(err.message));
+    el(d, "p", "", "历史不可用：" + err.message);
   }
 }
 document.addEventListener("pointerdown", (e) => {
@@ -1793,19 +1798,19 @@ async function applySync(changes, reset) {
     end = textEl?.selectionEnd ?? null;
   pending++;
   status();
-  const commit = db.commit(changes, "设备同步", reset);
   try {
+    await db.commit(changes, "设备同步", reset);
     if (changes.length) {
       model.apply(changes, 2);
       // Undo frames reference the previous branch and cannot be replayed over a remote edit.
       undo.length = redo.length = 0;
       render();
       if (focus) {
-        const next = focusNode(get(focus), field, start);
-        if (next && end != null) next.setSelectionRange(start, end);
+        const next = focusNode(get(focus), field, start ?? Infinity);
+        if (next && start != null && end != null)
+          next.setSelectionRange(start, end);
       }
     }
-    await commit;
     scheduleBackup();
   } catch (err) {
     failure = err.message;
@@ -1819,7 +1824,7 @@ async function applySync(changes, reset) {
 boot().catch(async (err) => {
   page.replaceChildren();
   el(page, "h2", "", "大纲加载失败，已停止写入");
-  el(page, "p", "", esc(err.message));
+  el(page, "p", "", err.message);
   if (db) {
     const keys = await db.backupKeys().catch(() => []);
     for (const key of keys.reverse()) {

@@ -1,4 +1,14 @@
 import { validate } from "../src/model.js";
+const encoder = new TextEncoder();
+export function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const x = encoder.encode(a),
+    y = encoder.encode(b);
+  const len = Math.max(x.length, y.length);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < len; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
 const fail = (status, message) => {
@@ -110,19 +120,19 @@ export async function api(request, db, token) {
     if (
       !token ||
       token.length < 32 ||
-      request.headers.get("authorization") !== "Bearer " + token
+      !safeEqual(request.headers.get("authorization"), "Bearer " + token)
     )
       return json({ error: "请检查同步密钥" }, 401);
     if (request.method !== "POST") return json({ error: "仅允许 POST" }, 405);
-    const {
-      action,
-      id,
-      cursor,
-      op,
-      entries,
-      offset = 0,
-      rev,
-    } = await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      fail(400, "请求格式无效");
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      fail(400, "无效请求");
+    const { action, id, cursor, op, entries, offset = 0, rev } = body;
     const state = await head(db);
     if (action === "head") return json(state);
     if (id !== state.id) fail(412, "同步库已更换，请重新连接");
@@ -152,13 +162,17 @@ export async function api(request, db, token) {
     const old = await snapshot(db, state);
     const next = new Map(old),
       seen = new Set();
-    for (const [key, x] of entries) {
+    for (const entry of entries) {
+      if (!Array.isArray(entry) || entry.length !== 2)
+        fail(422, "节点编号异常");
+      const [key, x] = entry;
       if (
         typeof key !== "string" ||
         !key ||
         key.length > 256 ||
         seen.has(key) ||
-        (x !== null && x.id !== key)
+        (x !== null &&
+          (typeof x !== "object" || Array.isArray(x) || x.id !== key))
       )
         fail(422, "节点编号异常");
       seen.add(key);

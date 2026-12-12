@@ -43,3 +43,41 @@ test("鉴权、响应丢失重发、并发 CAS、非法树和分段读写", asyn
   assert.deepEqual(assemble(pull.parts).get("home"), row);
   db.close();
 });
+test("拒绝非法 JSON、非法 entries 形态以及相似密钥", async () => {
+  const db = sqlite(),
+    token = "a".repeat(40);
+  const raw = (body, key = token) =>
+    api(
+      new Request("http://localhost", {
+        method: "POST",
+        headers: { authorization: "Bearer " + key },
+        body,
+      }),
+      db,
+      token,
+    );
+  assert.equal(
+    (await raw('{"action":"head"}', token.slice(0, -1))).status,
+    401,
+  );
+  assert.equal(
+    (await raw('{"action":"head"}', token.slice(0, -1) + "b")).status,
+    401,
+  );
+  assert.equal((await raw("{bad json")).status, 400);
+  assert.equal((await raw("[]")).status, 400);
+  const { id } = await (await raw('{"action":"head"}')).json();
+  for (const entries of [["not-a-tuple"], [["home"]], [["home", 123]]]) {
+    const res = await raw(
+      JSON.stringify({
+        id,
+        action: "push",
+        cursor: 0,
+        op: crypto.randomUUID(),
+        entries,
+      }),
+    );
+    assert.equal(res.status, 422);
+  }
+  db.close();
+});

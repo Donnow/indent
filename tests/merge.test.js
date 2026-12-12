@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mergeNode, reconcile } from "../shared/merge.js";
 import { grid } from "../shared/table-data.js";

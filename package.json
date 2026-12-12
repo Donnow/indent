@@ -3,29 +3,42 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "python3 -m http.server 58241 --bind 127.0.0.1",
-    "test": "node --test tests/*.test.js",
+    "start": "vite",
+    "test": "vitest run",
     "e2e": "node tests/e2e.js",
-    "lint": "eslint src shared server tests scripts",
-    "typecheck": "tsc --noEmit",
-    "format": "prettier --write src shared types tests scripts server/*.js index.html eslint.config.js",
-    "format:check": "prettier --check src shared types tests scripts server/*.js index.html eslint.config.js",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run bundle && npm run e2e -- --dist",
-    "build": "esbuild src/highlight.js --bundle --format=esm --minify --outfile=vendor/highlight.js",
-    "math": "esbuild node_modules/katex/dist/katex.mjs --minify --format=esm --outfile=vendor/katex.js && cp node_modules/katex/dist/katex.min.css vendor/ && cp -R node_modules/katex/dist/fonts vendor/ && cp node_modules/katex/LICENSE vendor/LICENSE.katex.txt",
+    "lint": "eslint src shared server tests vite.config.ts vitest.config.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit --noImplicitAny --checkJs false && tsc -p tsconfig.vite.json",
+    "format": "prettier --write src shared types tests server/*.{js,ts} index.html eslint.config.js vite.config.ts vitest.config.ts",
+    "format:check": "prettier --check src shared types tests server/*.{js,ts} index.html eslint.config.js vite.config.ts vitest.config.ts",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run bundle && npm run test:worker && npm run e2e -- --dist",
+    "build": "vite build",
     "sync": "node server/local.js",
-    "bundle": "node scripts/bundle.js"
+    "bundle": "npm run build",
+    "dev:worker": "vite --mode worker",
+    "build:worker": "vite build --mode worker",
+    "test:worker": "npm run build:worker && node tests/worker.js"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.2",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
-    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
-    "highlight.js": "^11.12.0",
-    "katex": "^0.19.1",
     "playwright-core": "^1.66.0",
     "prettier": "^3.10.2",
-    "typescript": "^7.0.2"
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^7.3.8",
+    "vite-plugin-solid": "^2.11.17",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.173.1",
+    "miniflare": "^5.20261208.1"
+  },
+  "dependencies": {
+    "hono": "^4.13.26",
+    "solid-js": "^1.9.21",
+    "zod": "^4.6.7",
+    "katex": "^0.19.1",
+    "highlight.js": "^11.12.0"
   }
 }

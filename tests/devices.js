@@ -53,7 +53,7 @@ async function client() {
 }
 try {
   const legacy = await browser.newPage();
-  await legacy.goto(new URL("/src/style.css", url).href);
+  await legacy.goto(new URL("/LICENSE.katex.txt", url).href);
   await legacy.evaluate(
     () =>
       new Promise((resolve, reject) => {

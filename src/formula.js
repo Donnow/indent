@@ -1,4 +1,4 @@
-import katex from "../vendor/katex.js";
+import katex from "katex";
 export function formula(source, display = false) {
   try {
     return katex.renderToString(source, {

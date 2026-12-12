@@ -1,4 +1,4 @@
-import { validate } from "./model.js";
+import { validate } from "./model.ts";
 export const same = (a, b) =>
   a === b || JSON.stringify(a) === JSON.stringify(b);
 const conflict = Symbol("conflict");

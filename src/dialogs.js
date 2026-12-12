@@ -1,11 +1,11 @@
-import { migrate } from "../shared/model.js";
+import { migrate } from "../shared/model.ts";
 import { markdown, parse } from "./markdown.js";
 import { dialog, download, el, elHtml, popup } from "./dom.js";
 
 /**
  * @param {import("../types/ui.d.ts").DialogState} app
- * @param {ReturnType<typeof import("./operations.js").createOperations>} ops
- * @param {ReturnType<typeof import("./blocks.js").createBlocks>} blocks
+ * @param {ReturnType<typeof import("./operations.ts").createOperations>} ops
+ * @param {ReturnType<typeof import("./blocks.ts").createBlocks>} blocks
  */
 export function createDialogs(app, ops, blocks) {
   function help() {

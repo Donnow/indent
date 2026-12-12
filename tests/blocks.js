@@ -80,6 +80,20 @@ try {
   await page.waitForSelector("article .row textarea:focus");
   await type("/image");
   await page.locator("#pop .cmd.active").filter({ hasText: "图片" }).waitFor();
+  const [empty] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    press("Enter"),
+  ]);
+  await empty.setFiles({
+    name: "empty.png",
+    mimeType: "image/png",
+    buffer: Buffer.alloc(0),
+  });
+  await page.getByText(/图片文件为空/).waitFor();
+  assert.equal(await page.locator(".picture img").count(), 0);
+  await press("Backspace");
+  await type("e");
+  await page.locator("#pop .cmd.active").filter({ hasText: "图片" }).waitFor();
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     press("Enter"),

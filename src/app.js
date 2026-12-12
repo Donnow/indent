@@ -545,6 +545,7 @@ function imageFile(id, file, force = false, commandText = null) {
   if (!file) return;
   if (!/^image\/(png|jpe?g|gif|webp|avif)$/i.test(file.type))
     return message("请选择 PNG、JPEG、WebP、GIF 或 AVIF 图片");
+  if (!file.size) return message("图片文件为空，请重新选择");
   const reader = new FileReader();
   reader.onerror = () => message("读取图片失败");
   reader.onload = () => {
@@ -634,6 +635,7 @@ function richBlock(body, x) {
       el,
       dialog,
       message,
+      currentTable: () => get(id)?.table,
       exit: () => exitBlock(id),
       write: (table, field) =>
         change(

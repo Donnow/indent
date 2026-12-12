@@ -228,6 +228,29 @@ try {
   await row(a).fill("通知恢复");
   await value(b, 0, "通知恢复");
   console.log("通知流中断后自动重连并接收更新通过");
+  await a.locator(".add").click();
+  await a.keyboard.insertText("/表格");
+  await a.keyboard.press("Enter");
+  await a.getByRole("button", { name: "2 行 3 列" }).click();
+  await b.locator(".sheet-more").first().click();
+  await b.getByText("编辑 Markdown", { exact: true }).first().click();
+  const draft = b.locator(".table-source");
+  const content = (await draft.inputValue()).replace("|", "|草稿");
+  await draft.fill(content);
+  await a.locator(".cell").first().fill("远端新数据");
+  await b.waitForFunction(
+    () => document.querySelector(".cell")?.value === "远端新数据",
+  );
+  await b.getByText("应用", { exact: true }).click();
+  await b.getByText(/请复制草稿/).waitFor();
+  assert.equal(await draft.inputValue(), content);
+  await b.keyboard.press("Escape");
+  await saved(b);
+  await b.reload();
+  await state(b, "已同步");
+  for (const p of [a, b])
+    assert.equal(await p.locator(".cell").first().inputValue(), "远端新数据");
+  console.log("过期表格弹窗保留草稿，刷新后远端内容完整");
   assert.deepEqual(errors, []);
   console.log("断网本地提交、页面重开和自动补发通过");
 } catch (e) {

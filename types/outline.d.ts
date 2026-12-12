@@ -1,4 +1,5 @@
 export interface TableGrid {
+  layout?: string;
   header: boolean;
   widths: number[];
   align: ("left" | "center" | "right")[];

@@ -58,6 +58,22 @@ function children(base, left, right) {
   }
   return result;
 }
+// Older clients have no layout marker. Detect a row or column that
+// disappeared at one position and reappeared at another.
+function moved(before, after) {
+  const removed = new Set(),
+    added = new Set();
+  for (let i = 0; i < before.length; i++) {
+    const a = JSON.stringify(before[i]),
+      b = JSON.stringify(after[i]);
+    if (a !== b) {
+      removed.add(a);
+      added.add(b);
+    }
+  }
+  return [...added].some((key) => removed.has(key));
+}
+const columns = (cells) => cells[0].map((_, j) => cells.map((row) => row[j]));
 function table(base, l, r) {
   if (
     !base ||
@@ -65,12 +81,19 @@ function table(base, l, r) {
     !r ||
     [l, r].some(
       (g) =>
+        g.layout !== base.layout ||
         g.cells.length !== base.cells.length ||
         g.widths.length !== base.widths.length,
     )
   )
     return conflict;
-  const out = {};
+  if (base.layout === undefined) {
+    const cols = columns(base.cells);
+    for (const g of [l, r])
+      if (moved(base.cells, g.cells) || moved(cols, columns(g.cells)))
+        return conflict;
+  }
+  const out = base.layout === undefined ? {} : { layout: base.layout };
   for (const key of ["header", "align", "widths"]) {
     out[key] = pick(base[key], l[key], r[key]);
     if (out[key] === conflict) return conflict;
@@ -83,7 +106,13 @@ function table(base, l, r) {
 export function mergeNode(b, l, r, choice) {
   const result = pick(b, l, r);
   if (result !== conflict) return { value: result, fields: [] };
-  if (!b || !l || !r || l.kind !== r.kind || l.lang !== r.lang)
+  if (
+    !b ||
+    !l ||
+    !r ||
+    l.kind !== r.kind ||
+    (l.lang == null) !== (r.lang == null)
+  )
     return { value: choice === "remote" ? r : l, fields: ["删除或类型变化"] };
   const out = { ...r },
     fields = [];

@@ -9,6 +9,7 @@ export function grid(h = 3, w = 3) {
 export function validGrid(g) {
   return (
     g &&
+    (g.layout === undefined || typeof g.layout === "string") &&
     typeof g.header === "boolean" &&
     Array.isArray(g.widths) &&
     g.widths.length &&

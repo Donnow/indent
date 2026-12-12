@@ -58,3 +58,53 @@ test("两端重排同一组子节点时明确提示结构冲突", () => {
   assert.deepEqual(plan.conflicts[0].fields, ["c"]);
   assert.ok(plan.structural);
 });
+test("代码语言与备注独立合并，语言冲突仅影响 lang", () => {
+  const base = { ...b, lang: "js", note: "旧" };
+  const l = { ...base, lang: "go" },
+    r = { ...base, note: "新" };
+  for (const [left, right] of [
+    [l, r],
+    [r, l],
+  ])
+    assert.deepEqual(mergeNode(base, left, right), {
+      value: { ...l, note: "新" },
+      fields: [],
+    });
+  assert.deepEqual(mergeNode(base, l, { ...r, lang: "ts" }).fields, ["lang"]);
+});
+test("表格重排与并发编辑不能按原坐标拼接", () => {
+  const base = {
+    ...b,
+    kind: "table",
+    table: {
+      ...grid(3, 2),
+      cells: [
+        ["姓名", "分数"],
+        ["甲", "0"],
+        ["乙", "0"],
+      ],
+    },
+  };
+  const r = structuredClone(base);
+  r.table.cells[1][1] = "100";
+  for (const op of ["row", "column", "layout"]) {
+    const l = structuredClone(base);
+    if (op === "row")
+      [l.table.cells[1], l.table.cells[2]] = [
+        l.table.cells[2],
+        l.table.cells[1],
+      ];
+    if (op === "column") l.table.cells.forEach((row) => row.reverse());
+    if (op === "layout") l.table.layout = "changed";
+    for (const [left, right] of [
+      [l, r],
+      [r, l],
+    ]) {
+      assert.deepEqual(mergeNode(base, left, right).fields, ["table"]);
+      assert.deepEqual(
+        mergeNode(base, left, right, "remote").value.table,
+        right.table,
+      );
+    }
+  }
+});

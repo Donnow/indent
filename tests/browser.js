@@ -1,0 +1,315 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { globSync } from "node:fs";
+const executablePath =
+  process.env.CHROME ||
+  globSync(
+    process.env.HOME +
+      "/Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell",
+  ).at(-1);
+const browser = await chromium.launch({ executablePath });
+const url = process.env.URL || "http://127.0.0.1:58241/";
+try {
+  const ctx = await browser.newContext({
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  const page = await ctx.newPage(),
+    errors = [];
+  page.on("pageerror", (e) => {
+    console.log(e);
+    errors.push(e);
+  });
+  page.setDefaultTimeout(6000);
+  page.on("dialog", (d) => d.accept());
+  const press = (k) => page.keyboard.press(k);
+  const saved = () =>
+    page.waitForFunction(
+      () => document.querySelector("#status")?.textContent === "已保存",
+    );
+  const rows = page.locator(".row textarea[data-field=t]");
+  const active = () => page.evaluate(() => document.activeElement.value);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("wf-demo-1212-v1"))
+      localStorage.setItem(
+        "wf-demo-1212-v1",
+        JSON.stringify({
+          locale: "zh-CN",
+          current: "home",
+          root: {
+            id: "home",
+            t: "旧版",
+            c: ["甲", "乙", "丙"].map((t, i) => ({ id: "id" + i, t, c: [] })),
+          },
+        }),
+      );
+  });
+  await page.goto(url);
+  await saved();
+  assert.equal(await rows.count(), 3);
+  const taskCount = () => page.locator(".task").count();
+  await rows.first().focus();
+  await press("Home");
+  await press("Meta+Shift+l");
+  assert.equal(await taskCount(), 1);
+  assert.equal(await active(), "甲");
+  assert.equal(
+    await page.evaluate(() => document.activeElement.selectionStart),
+    0,
+  );
+  await press("Meta+Enter");
+  assert.equal(await page.locator(".row.done").count(), 1);
+  await press("Backspace");
+  assert.equal(await page.locator(".row.done").count(), 0);
+  assert.equal(await taskCount(), 0);
+  assert.equal(await rows.count(), 3);
+  await press("Meta+z");
+  assert.equal(await page.locator(".row.done .task").count(), 1);
+  await press("Meta+Shift+z");
+  await rows.first().hover();
+  await page.locator(".task-switch").first().click();
+  assert.equal(await taskCount(), 1);
+  await press("Shift+ArrowDown");
+  await press("Control+Shift+l");
+  assert.equal(await taskCount(), 2);
+  await press("Control+Shift+l");
+  assert.equal(await taskCount(), 0);
+  await press("Escape");
+  await rows.first().focus();
+  await press("Home");
+  await page.keyboard.insertText("[] ");
+  assert.equal(await taskCount(), 1);
+  assert.equal(await active(), "甲");
+  await press("Backspace");
+  assert.equal(await taskCount(), 0);
+  console.log("待办快捷键、完成后转换、撤销、行内按钮、批量切换与前缀通过");
+  await rows.first().focus();
+  await press("Shift+ArrowDown");
+  await press("Meta+c");
+  await press("Escape");
+  await rows.last().focus();
+  await press("End");
+  await press("Enter");
+  await press("Meta+v");
+  assert.equal(await rows.count(), 5);
+  await press("Meta+z");
+  await press("Meta+z");
+  assert.equal(await rows.count(), 3);
+  await rows.first().focus();
+  await press("End");
+  await press("ArrowRight");
+  assert.equal(await active(), "乙");
+  await press("Shift+ArrowDown");
+  await press("Meta+c");
+  const clip = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(clip, "- 乙\n- 丙");
+  await press("Backspace");
+  assert.equal(await rows.count(), 1);
+  await press("Meta+z");
+  assert.equal(await rows.count(), 3);
+  await press("Meta+Shift+z");
+  assert.equal(await rows.count(), 1);
+  await press("Meta+z");
+  await rows.last().focus();
+  await press("End");
+  await press("Enter");
+  const paste = async (text) => {
+    await page.evaluate((s) => navigator.clipboard.writeText(s), text);
+    await press("Meta+v");
+  };
+  await paste("父节点\n  - [x] 子节点\n  - 子节点二\n末尾");
+  assert.equal(await rows.count(), 7);
+  assert.equal(await page.locator(".task").count(), 1);
+  await rows.last().focus();
+  await press("End");
+  await press("Enter");
+  await page.keyboard.insertText("```js");
+  await press("Enter");
+  await page.keyboard.insertText("abc");
+  await press("Enter");
+  await press("Tab");
+  await page.keyboard.insertText("中文");
+  assert.equal(await active(), "abc\n  中文");
+  await press("Meta+Enter");
+  const client = await ctx.newCDPSession(page);
+  await client.send("Input.imeSetComposition", {
+    text: "pinyin",
+    selectionStart: 6,
+    selectionEnd: 6,
+  });
+  await page.evaluate(() =>
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        isComposing: true,
+        bubbles: true,
+      }),
+    ),
+  );
+  await client.send("Input.insertText", { text: "拼音" });
+  assert.equal(await active(), "拼音");
+  await saved();
+  await page.reload();
+  await saved();
+  assert.equal(await rows.last().inputValue(), "拼音");
+  assert.equal(
+    await page.locator(".code textarea").inputValue(),
+    "abc\n  中文",
+  );
+  await page.click("#status");
+  await page.locator("dialog .option").nth(1).click();
+  await page.waitForSelector("dialog", { state: "detached" });
+  await saved();
+  assert.equal(await rows.last().inputValue(), "");
+  await press("Meta+z");
+  await saved();
+  assert.equal(await rows.last().inputValue(), "拼音");
+  const stale = await ctx.newPage();
+  await stale.goto(url);
+  await stale.waitForSelector("#status");
+  await rows.last().fill("新内容");
+  await saved();
+  await stale.evaluate(() => {
+    const e = [...document.querySelectorAll(".row textarea")].at(-1);
+    for (const text of ["过期", "过期内容"]) {
+      e.value = text;
+      e.dispatchEvent(new Event("input"));
+    }
+  });
+  await stale.waitForSelector("#status.error");
+  await page.reload();
+  await saved();
+  assert.equal(await rows.last().inputValue(), "新内容");
+  assert.deepEqual(errors, []);
+  console.log("浏览器编辑、迁移、IME、恢复及多标签页保护通过");
+  const isolation = await browser.newContext();
+  const p = await isolation.newPage();
+  p.setDefaultTimeout(6000);
+  p.on("dialog", (d) => d.accept());
+  await p.goto(url);
+  await p.waitForSelector(".row");
+  await p.evaluate(async () => {
+    const { openStore } = await import("/src/storage.js");
+    const db = await openStore();
+    await db.load();
+    await db.backup();
+  });
+  const original = await p.locator(".row textarea").first().inputValue();
+  await p.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === "history") {
+        this.transaction.abort();
+        return;
+      }
+      return put.apply(this, args);
+    };
+  });
+  await p.locator(".row textarea").first().fill("不会保存的值");
+  await p.waitForSelector("#status.error");
+  const [download] = await Promise.all([
+    p.waitForEvent("download"),
+    p.click("#status"),
+  ]);
+  assert.ok(download.suggestedFilename().endsWith(".json"));
+  await p.reload();
+  await p.waitForSelector(".row");
+  assert.equal(await p.locator(".row textarea").first().inputValue(), original);
+  await p.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open("wf-outline-1212");
+        req.onsuccess = () => {
+          const tx = req.result.transaction("nodes", "readwrite");
+          tx.objectStore("nodes").delete("home");
+          tx.oncomplete = () => resolve();
+          tx.onabort = reject;
+        };
+      }),
+  );
+  await p.reload();
+  await p.getByText("从备份恢复 v1").click();
+  await p.waitForSelector(".row");
+  assert.equal(await p.locator(".row textarea").first().inputValue(), original);
+  await p.click("[title=页面选项]");
+  const [badFile] = await Promise.all([
+    p.waitForEvent("filechooser"),
+    p.getByText("导入 Markdown / JSON").click(),
+  ]);
+  await badFile.setFiles({
+    name: "invalid.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"version":2,"rows":[]}'),
+  });
+  await p.getByText(/导入失败/).waitFor();
+  assert.equal(await p.locator(".row textarea").first().inputValue(), original);
+  await isolation.close();
+  console.log("中止事务、紧急导出、启动恢复、损坏备份拦截通过");
+  if (process.env.BENCH) {
+    const start = Date.now();
+    await page.click("[title=页面选项]");
+    const text = Array.from(
+      { length: 100000 },
+      (_, i) => "- 测试笔记 " + i,
+    ).join("\n");
+    const [file] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByText("导入 Markdown / JSON").click(),
+    ]);
+    page.setDefaultTimeout(90000);
+    await file.setFiles({
+      name: "bench.md",
+      mimeType: "text/markdown",
+      buffer: Buffer.from(text),
+    });
+    await page.waitForFunction(
+      () => document.querySelector("article .virtual").offsetHeight > 2800000,
+    );
+    await saved();
+    console.log("100k import ms", Date.now() - start);
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll(".row textarea")].some((e) =>
+        e.value.endsWith("99999"),
+      ),
+    );
+    console.log("rows mounted", await rows.count());
+    const stat = await page.evaluate(() => {
+      const e = [...document.querySelectorAll(".row textarea")].find((e) =>
+        e.value.endsWith("99999"),
+      );
+      e.focus();
+      const t = performance.now();
+      document.execCommand("insertText", false, "Hello");
+      return performance.now() - t;
+    });
+    console.log("edit handler ms", stat);
+    await saved();
+    const enter = Date.now();
+    await press("End");
+    await press("Enter");
+    await saved();
+    console.log("100k split + save ms", Date.now() - enter);
+    await page.keyboard.insertText("连续输入");
+    await saved();
+    assert.equal(await active(), "连续输入");
+    await press("Meta+f");
+    console.log(
+      "search ms",
+      await page.evaluate(() => {
+        const t = performance.now();
+        const input = document.querySelector("#search");
+        input.value = "99999";
+        input.dispatchEvent(new Event("input"));
+        return performance.now() - t;
+      }),
+    );
+    assert.equal(await rows.count(), 1);
+    assert.deepEqual(errors, []);
+    await page.reload();
+    await saved();
+    assert.ok((await rows.count()) < 100);
+    console.log("100k reload passed");
+  }
+} finally {
+  await browser.close();
+}

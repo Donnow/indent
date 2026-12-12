@@ -1,0 +1,353 @@
+import { make } from "../shared/model.js";
+import { markdown } from "./markdown.js";
+
+/**
+ * @param {ReturnType<typeof import("./state.js").createAppState>} app
+ */
+export function createOperations(app) {
+  function edit(x, props) {
+    app.change("修改节点", ({ patch }) => patch(x.id, props));
+    app.render();
+  }
+
+  function star(x) {
+    edit(x, { star: !x.star });
+  }
+
+  function taskChange(x, label, fn, range) {
+    const e = document.activeElement;
+    const editing = e instanceof HTMLTextAreaElement && e.dataset.node === x.id;
+    const pos = editing ? e.selectionStart : x.t.length,
+      end = editing ? e.selectionEnd : pos,
+      dir = editing ? e.selectionDirection : undefined;
+    app.change(label, fn);
+    app.render();
+    const next = app.focusNode(
+      app.get(x.id),
+      editing ? e.dataset.field : "t",
+      pos,
+    );
+    if (next && editing) next.setSelectionRange(pos, end, dir);
+    if (range && next) select(range.a, range.b);
+  }
+
+  function toggleTask(x, range) {
+    const nodes = range
+      ? app.list.items
+          .slice(Math.min(range.a, range.b), Math.max(range.a, range.b) + 1)
+          .map((item) => app.get(item.id))
+      : [x];
+    const task = nodes.some((y) => !y.task);
+    taskChange(
+      x,
+      task ? "转为待办事项" : "转为普通条目",
+      ({ patch }) => {
+        for (const y of nodes)
+          if (!!y.task !== task) patch(y.id, { task, done: task && !!y.done });
+      },
+      range,
+    );
+  }
+
+  function complete(x) {
+    taskChange(x, x.done ? "标为未完成" : "标为已完成", ({ patch }) =>
+      patch(x.id, { done: !x.done }),
+    );
+  }
+
+  function fold(x, value, deep) {
+    app.change(value ? "折叠" : "展开", ({ patch }) => {
+      for (const [y] of app.model.walk(
+        x.id,
+        () => true,
+        () => deep,
+      ))
+        if (y.c.length && !!y.fold !== value) patch(y.id, { fold: value });
+    });
+    app.render();
+  }
+
+  function openNote(x) {
+    if (x.id !== app.current && !app.positions.has(x.id)) app.go(app.parent(x));
+    if (x.note === undefined) edit(x, { note: "" });
+    app.focusNode(x, "note");
+  }
+
+  function add(p, i = p.c.length) {
+    const x = make();
+    app.change("新增", ({ insert }) => insert(p.id, i, [x]));
+    app.q = "";
+    app.render();
+    app.focusNode(x);
+  }
+
+  function remove(x) {
+    if (!x.p) return;
+    app.change("删除", ({ detach, drop }) => {
+      detach(x.id);
+      drop(x.id);
+    });
+    if (!app.get(app.current)) app.current = x.p;
+    app.render();
+    app.message("已删除", true);
+  }
+
+  function move(x, p, before) {
+    app.change("移动", ({ detach, splice, patch }) => {
+      detach(x.id);
+      splice(
+        p,
+        before ? app.get(p).c.indexOf(before) : app.get(p).c.length,
+        0,
+        [x.id],
+      );
+      patch(x.id, { p });
+      patch(p, { fold: false });
+    });
+    app.render();
+    app.focusNode(app.get(x.id));
+  }
+
+  function indent(x, out) {
+    const p = app.parent(x),
+      i = p.c.indexOf(x.id);
+    if (out && p.id !== app.current)
+      move(x, p.p, app.parent(p).c[app.parent(p).c.indexOf(p.id) + 1]);
+    else if (!out && i && app.positions.has(p.c[i - 1])) move(x, p.c[i - 1]);
+  }
+
+  function merge(x) {
+    const p = app.parent(x),
+      i = p.c.indexOf(x.id),
+      prev = app.get(p.c[i - 1]);
+    if (!x.t && !x.c.length && !x.note) {
+      remove(x);
+      app.focusNode(prev || p);
+      return;
+    }
+    if (!prev) {
+      indent(x, true);
+      return;
+    }
+    if (
+      !app.positions.has(prev.id) ||
+      prev.lang != null ||
+      prev.kind ||
+      x.kind ||
+      (prev.c.length && !prev.fold)
+    ) {
+      app.focusNode(app.get(app.list.items[app.positions.get(x.id) - 1]?.id));
+      return;
+    }
+    app.change("合并", ({ detach, patch, put }) => {
+      detach(x.id);
+      patch(prev.id, {
+        t: prev.t + x.t,
+        c: prev.c.concat(x.c),
+        note: [prev.note, x.note].filter(Boolean).join("\n") || undefined,
+      });
+      for (const id of x.c) patch(id, { p: prev.id });
+      put(x.id);
+    });
+    app.render();
+    app.focusNode(app.get(prev.id), "t", prev.t.length);
+  }
+
+  function duplicate(x) {
+    const ids = new Map();
+    for (const [y] of app.model.walk(x.id)) ids.set(y.id, make().id);
+    const rows = Array.from(app.model.walk(x.id), ([y]) => ({
+      ...y,
+      id: ids.get(y.id),
+      p: ids.get(y.p),
+      c: y.c.map((id) => ids.get(id)),
+      star: false,
+    }));
+    app.change("创建副本", ({ insert }) =>
+      insert(x.p, app.parent(x).c.indexOf(x.id) + 1, rows),
+    );
+    app.render();
+  }
+
+  function selected(i) {
+    return (
+      app.selection &&
+      i >= Math.min(app.selection.a, app.selection.b) &&
+      i <= Math.max(app.selection.a, app.selection.b)
+    );
+  }
+
+  function select(a, b) {
+    app.selection =
+      a == null
+        ? null
+        : { a, b: Math.max(0, Math.min(b, app.list.items.length - 1)) };
+    for (const [i, row] of app.list.mounted)
+      row.classList.toggle("picked", !!selected(i));
+    if (app.selection) {
+      const row = app.list.mount(app.selection.b);
+      row.classList.add("picked");
+      row.scrollIntoView({ block: "nearest" });
+      const e = document.activeElement;
+      if (e instanceof HTMLTextAreaElement)
+        e.setSelectionRange(e.selectionStart, e.selectionStart);
+    }
+  }
+
+  function roots() {
+    const result = [],
+      seen = new Set();
+    for (
+      let i = Math.min(app.selection.a, app.selection.b);
+      i <= Math.max(app.selection.a, app.selection.b);
+      i++
+    ) {
+      const x = app.get(app.list.items[i].id);
+      if (!seen.has(x.p)) result.push(x);
+      seen.add(x.id);
+    }
+    return result;
+  }
+
+  function erase(tx, xs) {
+    const ids = new Set(xs.map((x) => x.id));
+    for (const p of new Set(xs.map((x) => x.p)))
+      tx.patch(p, { c: app.get(p).c.filter((id) => !ids.has(id)) });
+    for (const id of ids) tx.drop(id);
+  }
+
+  function deleteSelected() {
+    const xs = roots(),
+      i = app.positions.get(xs[0].id);
+    app.change("批量删除", (tx) => erase(tx, xs));
+    app.render();
+    app.focusNode(
+      app.get(app.list.items[Math.max(0, i - 1)]?.id) || app.here(),
+    );
+    app.message("已删除所选节点及其子节点", true);
+  }
+
+  function batchIndent(out) {
+    const xs = roots(),
+      p = app.parent(xs[0]),
+      ids = xs.map((x) => x.id),
+      i = p.c.indexOf(ids[0]);
+    if (xs.some((x, k) => p.c[i + k] !== x.id))
+      return app.message("请选中连续的同级节点");
+    const dest = out ? app.parent(p) : app.get(p.c[i - 1]);
+    if (!dest || (out && p.id === app.current)) return;
+    app.change("批量缩进", ({ splice, patch }) => {
+      splice(p.id, i, xs.length);
+      splice(dest.id, out ? dest.c.indexOf(p.id) + 1 : dest.c.length, 0, ids);
+      for (const id of ids) patch(id, { p: dest.id });
+      patch(dest.id, { fold: false });
+    });
+    app.render();
+    app.focusNode(app.get(ids[0]));
+  }
+
+  function paste(e, rows) {
+    if (!rows.length) return;
+    const xs = app.selection ? roots() : [],
+      x = xs[0] || app.get(e.dataset.node),
+      p = app.parent(x),
+      i = p.c.indexOf(x.id);
+    let target = rows[0],
+      pos = target.t.length;
+    app.change("粘贴", (tx) => {
+      if (xs.length) {
+        erase(tx, xs);
+        tx.insert(p.id, i, rows);
+        return;
+      }
+      const left = x.t.slice(0, e.selectionStart),
+        right = x.t.slice(e.selectionEnd);
+      if (!x.t && !x.c.length && !x.note && !x.star && !x.task && !x.bold) {
+        tx.detach(x.id);
+        tx.drop(x.id);
+        tx.insert(p.id, i, rows);
+        return;
+      }
+      if (target.lang != null || target.kind) {
+        tx.patch(x.id, { t: left });
+        if (right) rows.push(make(right));
+        tx.insert(p.id, i + 1, rows);
+        return;
+      }
+      const first = rows.shift();
+      for (const y of rows) if (y.p === first.id) y.p = x.id;
+      target = rows.at(-1) || x;
+      pos = rows.length ? target.t.length : left.length + first.t.length;
+      if (rows.length && right) {
+        if (target.lang != null || target.kind) rows.push(make(right));
+        else target.t += right;
+      }
+      tx.patch(x.id, {
+        t: left + first.t + (rows.length ? "" : right),
+        c: first.c.concat(x.c),
+        fold: false,
+        ...(first.task ? { task: true, done: first.done } : {}),
+        note: [x.note, first.note].filter(Boolean).join("\n") || undefined,
+      });
+      if (rows.length) tx.insert(p.id, i + 1, rows);
+    });
+    app.q = "";
+    app.render();
+    app.focusNode(app.get(target.id), "t", pos);
+  }
+
+  function bindSelectionEvents() {
+    document.addEventListener(
+      "pointerdown",
+      (ev) => {
+        if (!ev.shiftKey) select();
+      },
+      true,
+    );
+    document.addEventListener("pointermove", (ev) => {
+      if (app.drag == null || !ev.buttons) return;
+      const target = document
+        .elementFromPoint(ev.clientX, ev.clientY)
+        ?.closest("article .row");
+      const i =
+        target instanceof HTMLElement ? target.dataset.index : undefined;
+      if (i != null && (+i !== app.drag || app.selection)) select(app.drag, +i);
+    });
+    document.addEventListener("pointerup", () => {
+      app.drag = null;
+    });
+    for (const name of /** @type {const} */ (["copy", "cut"]))
+      document.addEventListener(name, (ev) => {
+        if (!app.selection || !app.page.contains(document.activeElement))
+          return;
+        const text = roots()
+          .map((x) => markdown(app.model.walk(x.id)))
+          .join("\n");
+        ev.preventDefault();
+        ev.clipboardData?.setData("text/plain", text);
+        ev.clipboardData?.setData("application/x-outline-md", text);
+        if (name === "cut") deleteSelected();
+      });
+  }
+
+  return {
+    edit,
+    star,
+    toggleTask,
+    complete,
+    fold,
+    openNote,
+    add,
+    remove,
+    move,
+    indent,
+    merge,
+    duplicate,
+    selected,
+    select,
+    deleteSelected,
+    batchIndent,
+    paste,
+    bindSelectionEvents,
+  };
+}

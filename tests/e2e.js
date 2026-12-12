@@ -1,8 +1,9 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { extname } from "node:path";
+import { extname, join } from "node:path";
 
 // Isolate browser fixtures from the user's development server and storage origin.
+const root = process.env.TEST_DIST ? "dist" : ".";
 const types = {
   ".html": "text/html",
   ".css": "text/css",
@@ -18,7 +19,7 @@ const server = createServer(async (req, res) => {
     (/^(src|shared|vendor)\/[\w./-]+$/.test(file) && !file.includes(".."))
   ) {
     try {
-      const body = await readFile(file);
+      const body = await readFile(join(root, file));
       res.writeHead(200, {
         "Content-Type": types[extname(file)] ?? "application/octet-stream",
         "Cache-Control": "no-store",

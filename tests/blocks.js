@@ -13,6 +13,27 @@ const ctx = await browser.newContext({
 });
 const page = await ctx.newPage();
 const errors = [];
+// Keep Chromium interception enabled between the empty and valid image picks.
+// Re-registering a one-shot listener races the next keyboard activation.
+const picks = [];
+page.on("filechooser", (chooser) => {
+  const resolve = picks.shift();
+  if (resolve) resolve(chooser);
+  else errors.push(new Error("意外的文件选择器"));
+});
+async function pickFile(activate) {
+  let timer;
+  const chosen = new Promise((resolve, reject) => {
+    picks.push(resolve);
+    timer = setTimeout(() => reject(new Error("未打开文件选择器")), 12000);
+  });
+  try {
+    const [chooser] = await Promise.all([chosen, activate()]);
+    return chooser;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 page.on("pageerror", (e) => {
   errors.push(e);
   console.log(e);
@@ -86,10 +107,7 @@ try {
   await page.waitForSelector("article .row textarea:focus");
   await type("/image");
   await page.locator("#pop .cmd.active").filter({ hasText: "图片" }).waitFor();
-  const [empty] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    press("Enter"),
-  ]);
+  const empty = await pickFile(() => press("Enter"));
   await empty.setFiles({
     name: "empty.png",
     mimeType: "image/png",
@@ -100,10 +118,7 @@ try {
   await press("Backspace");
   await type("e");
   await page.locator("#pop .cmd.active").filter({ hasText: "图片" }).waitFor();
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    press("Enter"),
-  ]);
+  const chooser = await pickFile(() => press("Enter"));
   await chooser.setFiles({
     name: "pixel.png",
     mimeType: "image/png",
@@ -152,10 +167,9 @@ try {
   await saved();
   page.on("dialog", (d) => d.accept());
   await page.click("[title=页面选项]");
-  const [file] = await Promise.all([
-    page.waitForEvent("filechooser"),
+  const file = await pickFile(() =>
     page.getByText("导入 Markdown / JSON").click(),
-  ]);
+  );
   await file.setFiles({
     name: "backup.json",
     mimeType: "application/json",

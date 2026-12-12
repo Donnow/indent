@@ -1,4 +1,4 @@
-import { createRoot, type JSX } from "solid-js";
+import { children, createRoot, type JSX } from "solid-js";
 import { paths } from "./dom.js";
 
 type SymbolName = keyof typeof paths;
@@ -40,7 +40,12 @@ export function Tool(props: {
 // clear its siblings or disturb the currently focused editor.
 export function mountRow(container: HTMLElement, view: () => JSX.Element) {
   return createRoot((dispose) => {
-    const row = view() as HTMLElement;
+    // Solid Refresh can wrap component output in a reactive accessor.
+    const row = children(view)();
+    if (!(row instanceof HTMLElement)) {
+      dispose();
+      throw Error("虚拟列表行需要一个根元素");
+    }
     container.append(row);
     return { row, dispose };
   });

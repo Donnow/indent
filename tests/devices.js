@@ -141,6 +141,27 @@ try {
   await value(a, 0, "离线编辑999");
   await state(b, "已同步");
   console.log("1000 次离线编辑批量上传通过");
+  let network = 0;
+  b.on("request", (req) => {
+    if (req.url() === endpoint) network++;
+  });
+  await b.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      value: true,
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await row(b).fill("后台已保存");
+  await saved(b);
+  await b.waitForTimeout(1400);
+  assert.equal(network, 0);
+  await b.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await value(a, 0, "后台已保存");
+  console.log("模拟隐藏页不发请求，恢复可见后同步通过");
   assert.deepEqual(errors, []);
   console.log("断网本地提交、页面重开和自动补发通过");
 } catch (e) {

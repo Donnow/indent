@@ -5,7 +5,7 @@
   "scripts": {
     "start": "python3 -m http.server 58241 --bind 127.0.0.1",
     "test": "node --test tests/*.test.js",
-    "e2e": "node tests/browser.js && node tests/blocks.js && node tests/devices.js",
+    "e2e": "node tests/e2e.js",
     "format": "prettier --write src tests server/*.js index.html",
     "build": "esbuild src/highlight.js --bundle --format=esm --minify --outfile=vendor/highlight.js",
     "math": "esbuild node_modules/katex/dist/katex.mjs --minify --format=esm --outfile=vendor/katex.js && cp node_modules/katex/dist/katex.min.css vendor/ && cp -R node_modules/katex/dist/fonts vendor/ && cp node_modules/katex/LICENSE vendor/LICENSE.katex.txt",

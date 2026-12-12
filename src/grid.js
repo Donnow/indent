@@ -4,7 +4,7 @@ import {
   toTSV,
   readTable,
   tableMarkdown,
-} from "./table-data.js";
+} from "../shared/table-data.js";
 import { inline } from "./markdown.js";
 export function renderGrid(
   host,

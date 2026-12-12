@@ -117,7 +117,21 @@ function status() {
     e.title = failure || "历史版本与备份";
   }
 }
+// The editor still shows the previous revision while a sync transaction
+// commits. If input wins this race, queue the inverse and old outbox before
+// the keystroke in IndexedDB transaction order, then reconcile again.
+let incoming;
+function interruptSync() {
+  if (!incoming || incoming.rollback) return;
+  const { changes, previous } = incoming;
+  incoming.rollback = db.commit(
+    changes.map(([id, before, after]) => [id, after, before]),
+    "编辑期间撤回同步",
+    { link: previous?.link ?? null, base: [...(previous?.base ?? [])] },
+  );
+}
 function persist(changes, label) {
+  interruptSync();
   if (failure) return;
   pending++;
   status();
@@ -1758,7 +1772,14 @@ async function boot() {
   if (!keys.length) await checkpoint();
   else if (!keys.includes(db.revision())) scheduleBackup();
 }
-document.addEventListener("compositionstart", () => (ime = true), true);
+document.addEventListener(
+  "compositionstart",
+  () => {
+    ime = true;
+    interruptSync();
+  },
+  true,
+);
 document.addEventListener("compositionend", () => (ime = false), true);
 function scheduleBackup() {
   dirty = true;
@@ -1787,22 +1808,30 @@ document.addEventListener("visibilitychange", () => {
     backupTimer = null;
   } else if (dirty) scheduleBackup();
 });
-async function applySync(changes, reset) {
-  const e = document.activeElement;
-  const active = e instanceof HTMLElement ? e : null;
-  const textEl =
-    e instanceof HTMLTextAreaElement || e instanceof HTMLInputElement
-      ? e
-      : null;
-  const focus = active?.dataset.node,
-    field = active?.dataset.field,
-    start = textEl?.selectionStart ?? null,
-    end = textEl?.selectionEnd ?? null;
+async function applySync(changes, reset, previous) {
   pending++;
   status();
   try {
+    if (changes.length) incoming = { changes, previous, rollback: null };
     await db.commit(changes, "设备同步", reset);
+    const rollback = incoming?.rollback;
+    incoming = undefined;
+    if (rollback) {
+      await rollback;
+      throw Object.assign(Error("编辑中，稍后重新同步"), { retry: true });
+    }
     if (changes.length) {
+      const e = document.activeElement;
+      const active = e instanceof HTMLElement ? e : null;
+      const textEl =
+        e instanceof HTMLTextAreaElement || e instanceof HTMLInputElement
+          ? e
+          : null;
+      const focus = active?.dataset.node,
+        field = active?.dataset.field,
+        start = textEl?.selectionStart ?? null,
+        end = textEl?.selectionEnd ?? null;
+
       model.apply(changes, 2);
       // Undo frames reference the previous branch and cannot be replayed over a remote edit.
       undo.length = redo.length = 0;
@@ -1815,6 +1844,10 @@ async function applySync(changes, reset) {
     }
     scheduleBackup();
   } catch (err) {
+    // A failed sync transaction also invalidates its queued inverse.
+    await incoming?.rollback?.catch(() => {});
+    incoming = undefined;
+    if (err.retry) throw err;
     failure = err.message;
     message("同步写入失败，请导出本地备份");
     throw err;

@@ -148,7 +148,7 @@ export async function syncController({
         return;
       }
       const next = { ...link, cursor: result.rev };
-      await apply(plan.updates, { link: next, base: plan.rebased });
+      await apply(plan.updates, { link: next, base: plan.rebased }, snap);
       link = next;
       snap = await db.queue();
       check(snap.rev);
@@ -393,7 +393,7 @@ export async function syncController({
       }
     }
     const next = { ...link, cursor: rev };
-    await apply(result.updates, { link: next, base: result.rebased });
+    await apply(result.updates, { link: next, base: result.rebased }, snap);
     link = next;
     problem = null;
   }

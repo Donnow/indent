@@ -113,6 +113,35 @@ try {
   await row(a).fill("学习 Go");
   await value(b, 0, "学习 Go");
   console.log("首次加入和前台通知通过");
+  // Inject an input after the remote write is durable but before the
+  // editor has observed transaction completion.
+  await b.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === "history" && args[0]?.label === "设备同步") {
+        IDBObjectStore.prototype.put = original;
+        this.transaction.addEventListener(
+          "complete",
+          () => {
+            const field = document.querySelector(".row textarea[data-field=t]");
+            field.value += " 语言";
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+          },
+          { capture: true, once: true },
+        );
+      }
+      return original.apply(this, args);
+    };
+  });
+  await row(a).fill("一起学习 Go");
+  await value(b, 0, "一起学习 Go 语言");
+  await value(a, 0, "一起学习 Go 语言");
+  await state(b, "已同步");
+  await b.reload();
+  await value(b, 0, "一起学习 Go 语言");
+  await row(a).fill("学习 Go");
+  await value(b, 0, "学习 Go");
+  console.log("同步落盘期间本地输入与远端修改重新合并，刷新一致");
   await b.context().setOffline(true);
   await row(b).fill("学习 Go 语言");
   await saved(b);

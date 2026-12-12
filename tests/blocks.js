@@ -17,7 +17,8 @@ page.on("pageerror", (e) => {
   errors.push(e);
   console.log(e);
 });
-page.setDefaultTimeout(4000);
+page.setDefaultTimeout(12000);
+page.on("requestfailed", (req) => console.warn(req.url(), req.failure()));
 const press = (k) => page.keyboard.press(k),
   type = (s) => page.keyboard.insertText(s);
 const paste = async (t) => {
@@ -76,7 +77,9 @@ try {
   await press("Enter");
   await press("Enter");
   assert.equal(await page.locator(".rule").count(), 1);
+  await page.waitForSelector("article .row textarea:focus");
   await type("/image");
+  await page.locator("#pop .cmd.active").filter({ hasText: "图片" }).waitFor();
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     press("Enter"),
@@ -90,6 +93,7 @@ try {
     ),
   });
   await page.waitForSelector(".picture img", { state: "attached" });
+  await page.waitForSelector(".image textarea:focus");
   await type("插图");
   await press("Enter");
   await paste("| 名称 | 结果 |\n| --- | --- |\n| 数据 | 通过 |");

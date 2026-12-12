@@ -1,0 +1,8 @@
+{
+ "name":"outline-private",
+ "main":"worker.js",
+ "compatibility_date":"2026-01-01",
+ "assets":{"directory":"../dist","binding":"ASSETS","run_worker_first":true},
+ "d1_databases":[{"binding":"DB","database_name":"outline","database_id":"REPLACE_WITH_D1_ID"}]
+}
+

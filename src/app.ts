@@ -1,0 +1,155 @@
+import { syncController } from "./sync.js";
+import { Outline, migrate, validate } from "../shared/model.ts";
+import { openStore } from "./storage.js";
+import { legacy } from "./legacy.js";
+import { createViews } from "./views.tsx";
+import { dialog, el } from "./dom.js";
+import { PREF_KEY, createAppState } from "./state.ts";
+import { createOperations } from "./operations.ts";
+import { createBlocks } from "./blocks.ts";
+import { createEditor } from "./editor.ts";
+import { createDialogs } from "./dialogs.js";
+
+const $ = (s: string) => document.querySelector<HTMLElement>(s);
+const app = createAppState(
+  {
+    bar: $("header"),
+    side: $("aside"),
+    page: $("article"),
+    pop: $("#pop"),
+    toast: $("#toast"),
+  },
+  {
+    render: () => render(),
+    go: (node, track) => go(node, track),
+    focusNode: (node, field, pos) => ed.focusNode(node, field, pos),
+  },
+);
+
+const ops = createOperations(app);
+const blocks = createBlocks(app, ops);
+const ed = createEditor(app, ops, blocks);
+const dialogs = createDialogs(app, ops, blocks);
+
+const { go, render, header } = createViews(app, ops, ed, dialogs);
+
+ops.bindSelectionEvents();
+
+window.addEventListener("beforeunload", (e) => {
+  if (app.failure || app.pending) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+document.addEventListener("compositionstart", app.startComposition, true);
+document.addEventListener("compositionend", () => (app.ime = false), true);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(app.backupTimer);
+    app.backupTimer = null;
+  } else if (app.dirty) app.scheduleBackup();
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!(e.target instanceof Node)) return;
+  if (!app.pop.contains(e.target)) app.pop.hidden = true;
+  if (
+    innerWidth <= 780 &&
+    e.target instanceof Element &&
+    e.target.closest("main")
+  )
+    app.side.classList.add("off");
+});
+document.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229 || $("dialog") || !app.model) return;
+  if (e.key === "Escape") {
+    app.pop.hidden = true;
+    if (app.searching) {
+      app.searching = false;
+      app.q = "";
+      render();
+    }
+  }
+  if (e.ctrlKey || e.metaKey) {
+    const k = e.key.toLowerCase();
+    if (["f", "k"].includes(k)) {
+      e.preventDefault();
+      app.searching = true;
+      header();
+      const searchInput = $("#search");
+      if (searchInput instanceof HTMLInputElement) searchInput.select();
+    }
+    if (
+      (k === "z" || k === "y") &&
+      !(e.target instanceof Element && e.target.matches("input"))
+    ) {
+      e.preventDefault();
+      app.restore(k === "y" || e.shiftKey);
+    }
+  }
+});
+
+async function boot() {
+  app.db = await openStore();
+  let rows = await app.db.load(),
+    state;
+  if (!rows) {
+    state = legacy();
+    rows = validate(migrate(state.root));
+    await app.db.commit(
+      rows.map((x) => [x.id, undefined, x]),
+      "迁移",
+    );
+  } else {
+    try {
+      state = JSON.parse(localStorage.getItem(PREF_KEY));
+    } catch {
+      /* Ignore malformed view preferences. */
+    }
+  }
+  app.model = new Outline(rows);
+  app.current = state?.current || "home";
+  app.show = state?.show ?? true;
+  app.md = state?.md ?? true;
+  app.recent = state?.recent || [];
+  app.expanded = new Set(state?.expanded || []);
+  app.side.classList.toggle("off", innerWidth <= 780);
+  app.sync = await syncController({
+    db: app.db,
+    rows: () => app.model.rows,
+    apply: app.applySync,
+    notify: app.message,
+    onStatus: app.indicators.setSync,
+    dialog,
+    el,
+    exportJSON: app.exportJSON,
+    ready: () => !app.pending && !app.failure && !app.ime,
+  });
+  render();
+  const keys = await app.db.backupKeys();
+  if (!keys.length) await app.checkpoint();
+  else if (!keys.includes(app.db.revision())) app.scheduleBackup();
+}
+
+boot().catch(async (err) => {
+  app.page.replaceChildren();
+  el(app.page, "h2", "", "大纲加载失败，已停止写入");
+  el(app.page, "p", "", err.message);
+  if (app.db) {
+    const keys = await app.db.backupKeys().catch((): number[] => []);
+    for (const key of keys.reverse()) {
+      el(app.page, "button", "option", "下载备份 v" + key, async () =>
+        app.exportJSON((await app.db.read("backup", key)).rows),
+      );
+      el(app.page, "button", "option", "从备份恢复 v" + key, async () => {
+        if (!confirm("将归档损坏数据，清空旧历史，恢复所选备份。继续吗？"))
+          return;
+        try {
+          await app.db.recover(key);
+          location.reload();
+        } catch (err) {
+          app.message("恢复失败：" + err.message);
+        }
+      });
+    }
+  }
+});

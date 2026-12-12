@@ -1,13 +1,14 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { sqlite } from "../server/local.js";
-import { api, assemble } from "../server/api.js";
+import { api } from "../server/worker.ts";
+import { assemble } from "../shared/wire.js";
 test("鉴权、响应丢失重发、并发 CAS、非法树和分段读写", async () => {
   const db = sqlite(),
     token = "a".repeat(40);
   const call = async (body, key = token) =>
     api(
-      new Request("http://localhost", {
+      new Request("http://localhost/api/sync", {
         method: "POST",
         headers: { authorization: "Bearer " + key },
         body: JSON.stringify(body),
@@ -48,7 +49,7 @@ test("十万节点分页同步，修改一条后仅拉取单条变化", async ()
     token = crypto.randomUUID();
   const call = async (body) => {
     const res = await api(
-      new Request("http://localhost", {
+      new Request("http://localhost/api/sync", {
         method: "POST",
         headers: { authorization: "Bearer " + token },
         body: JSON.stringify(body),
@@ -107,7 +108,7 @@ test("拒绝非法 JSON、非法 entries 形态以及相似密钥", async () => 
     token = "a".repeat(40);
   const raw = (body, key = token) =>
     api(
-      new Request("http://localhost", {
+      new Request("http://localhost/api/sync", {
         method: "POST",
         headers: { authorization: "Bearer " + key },
         body,

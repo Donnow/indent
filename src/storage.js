@@ -1,4 +1,4 @@
-import { validate } from "../shared/model.js";
+import { validate } from "../shared/model.ts";
 const result = (req) =>
   new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);

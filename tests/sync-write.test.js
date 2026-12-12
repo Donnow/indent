@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { createSyncWriter } from "../src/sync-write.js";
+import { test } from "vitest";
+import { createSyncWriter } from "../src/sync-write.ts";
 
 test("写入期间多次输入只撤回一次，并恢复旧游标和待发基线", async () => {
   const writer = createSyncWriter(),

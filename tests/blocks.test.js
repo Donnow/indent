@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse, markdown, inline } from "../src/markdown.js";
 import {
@@ -9,7 +9,7 @@ import {
   tableMarkdown,
   readTable,
 } from "../shared/table-data.js";
-import { Outline } from "../shared/model.js";
+import { Outline } from "../shared/model.ts";
 test("表格 TSV 与 Markdown 往返", () => {
   const rows = [
     ["A", "B"],

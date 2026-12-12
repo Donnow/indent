@@ -1,12 +1,13 @@
 import { assemble } from "../shared/wire.js";
 import { reconcile, same } from "../shared/merge.js";
-import { validate } from "../shared/model.js";
+import { validate } from "../shared/model.ts";
 
 export async function syncController({
   db,
   rows,
   apply,
   notify,
+  onStatus,
   dialog,
   el,
   exportJSON,
@@ -28,12 +29,7 @@ export async function syncController({
   const online = () => navigator.onLine && !document.hidden;
   function status(label = state) {
     state = label;
-    const b = document.querySelector("#sync");
-    if (b instanceof HTMLElement) {
-      b.textContent = label;
-      b.title = "设备同步 · " + label;
-      b.classList.toggle("error", !!problem || label === "同步失败");
-    }
+    onStatus({ label, error: !!problem || label === "同步失败" });
   }
   function check(rev) {
     if (!ready() || db.revision() !== rev)
@@ -518,5 +514,6 @@ export async function syncController({
     ).slice(0, 350);
   }
   if (link && token) schedule(0);
+  status();
   return { panel, dirty, status };
 }

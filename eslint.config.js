@@ -1,3 +1,4 @@
+import ts from "typescript-eslint";
 import js from "@eslint/js";
 import globals from "globals";
 
@@ -6,17 +7,37 @@ export default [
     ignores: ["dist/**", "node_modules/**", "vendor/**"],
   },
   js.configs.recommended,
+  ...ts.configs.recommended,
   {
-    files: ["shared/**/*.js"],
+    files: ["**/*.js"],
+    ...ts.configs.disableTypeChecked,
+    rules: {
+      "@typescript-eslint/no-unused-vars": "off",
+      "@typescript-eslint/no-unused-expressions": "off",
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
+  {
+    files: ["**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-unused-expressions": "off",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_" },
+      ],
+    },
+  },
+  {
+    files: ["shared/**/*.{js,ts}"],
     languageOptions: { globals: { crypto: "readonly" } },
     rules: {
-      "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "no-restricted-imports": [
         "error",
         {
           patterns: [
             {
-              regex: "^(?![.]/[^/]+[.]js$)",
+              regex: "^(?![.]/[^/]+[.](js|ts)$)",
+              allowTypeImports: true,
               message: "共享模块只允许导入本目录中的模块",
             },
           ],
@@ -26,11 +47,11 @@ export default [
     },
   },
   {
-    files: ["server/**/*.js"],
+    files: ["server/**/*.{js,ts}"],
     rules: { "no-restricted-imports": ["error", { patterns: ["**/src/**"] }] },
   },
   {
-    files: ["src/**/*.js"],
+    files: ["src/**/*.{js,ts,tsx}"],
     rules: {
       "no-restricted-imports": ["error", { patterns: ["**/server/**"] }],
     },

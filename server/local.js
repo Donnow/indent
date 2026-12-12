@@ -5,7 +5,9 @@ import { randomBytes } from "node:crypto";
 import { resolve, join } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { api, head, safeEqual } from "./api.js";
+import { api } from "./worker.ts";
+import { head } from "./repository.ts";
+import { safeEqual } from "./auth.ts";
 export function sqlite(file = ":memory:") {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");

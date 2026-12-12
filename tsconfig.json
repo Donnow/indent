@@ -10,14 +10,18 @@
     "strict": false,
     "noImplicitThis": true,
     "noFallthroughCasesInSwitch": true,
-    "types": ["node"]
+    "types": ["node"],
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "allowImportingTsExtensions": true
   },
   "include": [
-    "src/**/*.js",
-    "shared/**/*.js",
-    "scripts/**/*.js",
-    "server/**/*.js",
-    "types/**/*.d.ts"
+    "src/**/*",
+    "shared/**/*",
+    "server/**/*",
+    "types/**/*.d.ts",
+    "vitest.config.ts",
+    "tests/*.test.ts"
   ],
   "exclude": ["node_modules", "dist", "vendor"]
 }

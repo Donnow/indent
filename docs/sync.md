@@ -26,13 +26,15 @@ Node 24 或以上。在项目目录开两个终端，分别运行 `npm start` �
 
 ## Workers + D1 入口（尚未在线部署）
 
-1. `npm run bundle` 构建公开静态资源，仅部署 dist/。将 server/wrangler.example.jsonc 复制为 server/wrangler.jsonc，填入专用空 D1 库的 ID。使用 Wrangler 对该库执行 server/schema.sql，绑定名为 DB。
+先运行 `npm run test:worker`。它使用 Miniflare 及独立的临时 D1，执行 server/schema.sql 并检查构建后的 API。无需线上账户或生产密钥。`npm run dev:worker` 可启动 Cloudflare Vite 插件，本地交互测试需要为开发库初始化同一份 schema，并在 server/.dev.vars 中设置独立测试密钥。
+
+1. 如需部署，将 server/wrangler.example.jsonc 复制为 server/wrangler.jsonc，填入专用空 D1 库的 ID，绑定名为 DB。旧配置需把 main 更新为 worker.ts，并按示例让 Vite 管理静态资源目录。使用 Wrangler 对目标库执行 server/schema.sql。运行 `npm run build:worker` 生成 dist-edge/，其中 client/ 为静态资源，Worker 子目录包含部署配置和入口。请勿将整个 dist-edge/ 作为公开静态目录。
 2. 设置名为 SYNC_TOKEN 的 Worker secret，使用独立生成的高熵随机密钥，至少 32 位，不放在静态资源内。使用该配置部署，推荐再对整个站点和所有访问入口设置 Cloudflare Access。未设置密钥时 API 拒绝访问。网页与 API 使用同一 HTTPS 域名，地址填 /api/sync。
 3. Worker 版本没有本机通知流，靠前台编辑、重新聚焦、联网和手动操作触发。D1 的批次、资源、存储和运行时限制尚未在线验证。先用测试库演练恢复，勿直接用唯一一份真实数据试部署。
-4. 不要把现有本机服务或 Python 开发服务器直接开放到公网。同步地址不支持任意第三方域名。
+4. 不要把现有本机服务或 Vite 开发服务器直接开放到公网。同步地址不支持任意第三方域名。
 
 ## 验收和 Git
 
-- `BENCH=1 npm run check` 统一运行格式、ESLint、checkJs、单元和浏览器测试，覆盖同步提交期间输入和过期表格草稿。
+- `BENCH=1 npm run check` 统一运行格式、ESLint、TypeScript、checkJs、Vitest、本地 Worker 和浏览器测试，覆盖同步提交期间输入和过期表格草稿。
 - `npm test` 验证三方合并、拒绝非法树、分页与十万节点增量读写等。`BENCH=1 npm run e2e` 自动启动临时静态站点，运行编辑、IndexedDB 升级与双客户端测试。双设备套件使用临时端口、随机密钥和内存 SQLite，独立于本机服务。
 - main 仅合入通过测试的版本。按主题建立 feat/、fix/ 分支，使用带作用域的提交消息，合并时保留合并提交，在 main 上标注发布标签。v0.3.0 是同步前的源码基线，v0.4.0 升级了 IndexedDB 格式。源码回退不会降级数据库，旧版本请使用单独的浏览器配置并导入备份。

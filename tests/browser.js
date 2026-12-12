@@ -46,6 +46,26 @@ try {
   await page.goto(url);
   await saved();
   assert.equal(await rows.count(), 3);
+  await page.locator(".row .bullet").first().click();
+  const title = page.locator("article .title textarea");
+  await title.fill("标题联动");
+  await saved();
+  assert.equal(
+    await page.locator("#crumb button").last().textContent(),
+    "标题联动",
+  );
+  assert.equal(
+    await page.locator('aside [data-label="id0"]').textContent(),
+    "标题联动",
+  );
+  assert.equal(await active(), "标题联动");
+  await title.fill("甲");
+  await saved();
+  await page.locator('[title="后退"]').click();
+  await page.locator('[title="前进"]').click();
+  assert.equal(await title.inputValue(), "甲");
+  await page.locator('[title="首页"]').click();
+  console.log("标题、侧栏与面包屑同步更新，保存期间保持焦点，前进和后退通过");
   const taskCount = () => page.locator(".task").count();
   await rows.first().focus();
   await press("Home");

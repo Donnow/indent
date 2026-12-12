@@ -136,7 +136,20 @@ export function reconcile(local, base, delta, choice) {
   } catch {
     structural = true;
   }
-  if (conflicts.some((v) => !v.local || !v.remote)) structural = true;
+  // Either resolution must be safe. A valid local ordering can still hide
+  // incompatible parent/child changes on the remote side.
+  if (
+    conflicts.some(
+      ({ local, remote, fields }) =>
+        !local ||
+        !remote ||
+        fields.includes("p") ||
+        fields.includes("c") ||
+        (fields.includes("删除或类型变化") &&
+          (local.p !== remote.p || !same(local.c, remote.c))),
+    )
+  )
+    structural = true;
   const touched = new Set([...base.keys(), ...delta.keys()]);
   if (choice === "both" && !structural) {
     // Keep local conflicting fields on the original. Copy only the remote

@@ -44,3 +44,17 @@ test("删除与离线编辑冲突不自动复活", () => {
   assert.ok(out.structural);
   assert.equal(out.conflicts.length, 1);
 });
+test("两端重排同一组子节点时明确提示结构冲突", () => {
+  const root = { ...b, c: ["a", "b", "c"] };
+  const local = new Map(
+    root.c.map((id) => [id, { id, p: "home", c: [], t: id }]),
+  );
+  local.set("home", { ...root, c: ["b", "a", "c"] });
+  const plan = reconcile(
+    local,
+    new Map([["home", root]]),
+    new Map([["home", { ...root, c: ["a", "c", "b"] }]]),
+  );
+  assert.deepEqual(plan.conflicts[0].fields, ["c"]);
+  assert.ok(plan.structural);
+});

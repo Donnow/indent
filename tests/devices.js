@@ -111,6 +111,36 @@ try {
   await b.reload();
   await value(a, 0, "断网保存");
   await state(b, "已同步");
+  await b.context().setOffline(true);
+  await row(b).fill("乙保留");
+  await saved(b);
+  await row(a).fill("甲保留");
+  await saved(a);
+  await state(a, "已同步");
+  await b.context().setOffline(false);
+  await state(b, "有冲突");
+  await b.click("#sync");
+  await b.getByText("两个版本都保留").click();
+  await value(a, 0, "乙保留");
+  await a.waitForFunction(() =>
+    [...document.querySelectorAll(".row textarea")].some(
+      (e) => e.value === "甲保留",
+    ),
+  );
+  console.log("内容冲突两份保留通过");
+  await b.context().setOffline(true);
+  await b.evaluate(() => {
+    const e = document.querySelector(".row textarea");
+    for (let i = 0; i < 1000; i++) {
+      e.value = "离线编辑" + i;
+      e.dispatchEvent(new Event("input"));
+    }
+  });
+  await saved(b);
+  await b.context().setOffline(false);
+  await value(a, 0, "离线编辑999");
+  await state(b, "已同步");
+  console.log("1000 次离线编辑批量上传通过");
   assert.deepEqual(errors, []);
   console.log("断网本地提交、页面重开和自动补发通过");
 } catch (e) {

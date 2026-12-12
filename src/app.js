@@ -1723,8 +1723,9 @@ async function boot() {
     ready: () => !pending && !failure && !ime,
   });
   render();
-  if (!(await db.backupKeys()).length) await checkpoint();
-  else if (!(await db.backupKeys()).includes(db.revision())) scheduleBackup();
+  const keys = await db.backupKeys();
+  if (!keys.length) await checkpoint();
+  else if (!keys.includes(db.revision())) scheduleBackup();
 }
 document.addEventListener("compositionstart", () => (ime = true), true);
 document.addEventListener("compositionend", () => (ime = false), true);

@@ -137,10 +137,36 @@ export function reconcile(local, base, delta, choice) {
     structural = true;
   }
   if (conflicts.some((v) => !v.local || !v.remote)) structural = true;
+  const touched = new Set([...base.keys(), ...delta.keys()]);
+  if (choice === "both" && !structural) {
+    // Keep local conflicting fields on the original. Copy only the remote
+    // content into a new node, never duplicate IDs or parent links.
+    const copies = [];
+    for (const item of conflicts) {
+      const id = crypto.randomUUID();
+      next.set(id, {
+        ...item.remote,
+        id,
+        p: "home",
+        c: [],
+        star: false,
+        done: false,
+        note: ["同步冲突 · 远端副本", item.remote.note]
+          .filter(Boolean)
+          .join("\n"),
+      });
+      copies.push(id);
+      touched.add(id);
+    }
+    const home = next.get("home");
+    next.set("home", { ...home, c: home.c.concat(copies) });
+    touched.add("home");
+    validate([...next.values()]);
+  }
   const target = structural ? (choice === "local" ? local : remote) : next;
   const updates = [],
     rebased = [];
-  for (const id of new Set([...base.keys(), ...delta.keys()])) {
+  for (const id of touched) {
     const value = target.get(id),
       original = remote.get(id);
     if (!same(local.get(id), value)) updates.push([id, local.get(id), value]);

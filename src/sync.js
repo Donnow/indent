@@ -168,6 +168,10 @@ export async function syncController({
       if (!reply.ack) throw Error("缺少写入回执");
       await settle(reply.ack);
     }
+    if (!online()) {
+      pause();
+      return;
+    }
     if (snap.rev !== db.revision()) {
       again = true;
       status("待同步");
@@ -255,11 +259,14 @@ export async function syncController({
     if (link && token && !problem) status(navigator.onLine ? "已暂停" : "离线");
   }
   function resume() {
-    if (!busy && link && token && !problem) {
+    if (link && token && !problem) {
       attempt = 0;
       schedule(200);
     }
   }
+  document.addEventListener("compositionend", () => {
+    if (state === "待同步") schedule();
+  });
   window.addEventListener("offline", pause);
   window.addEventListener("pagehide", pause);
   for (const ev of ["online", "pageshow", "focus"])
@@ -341,11 +348,13 @@ export async function syncController({
     const label = plan.structural ? "整个大纲" : "冲突字段";
     if (
       !confirm(
-        "将先备份本地数据，再对" +
-          label +
-          "采用" +
-          (choice === "local" ? "本地" : "远端") +
-          "版本。继续吗？",
+        choice === "both"
+          ? "原位置保留本地冲突内容，并在首页末尾添加远端节点副本，不复制子树。继续吗？"
+          : "将先备份本地数据，再对" +
+              label +
+              "采用" +
+              (choice === "local" ? "本地" : "远端") +
+              "版本。继续吗？",
       )
     )
       return false;
@@ -453,6 +462,15 @@ export async function syncController({
         el(d, "button", "option", "导出远端版本", () =>
           exportJSON([...problem.plan.remote.values()]),
         );
+        if (
+          !problem.plan.structural &&
+          problem.plan.conflicts.every((item) =>
+            item.fields.every((k) =>
+              ["t", "note", "table", "image"].includes(k),
+            ),
+          )
+        )
+          button("两个版本都保留", () => resolve("both"));
         button("采用本地版本", () => resolve("local"));
         button("采用远端版本", () => resolve("remote"));
       } else button("立即同步", () => {});

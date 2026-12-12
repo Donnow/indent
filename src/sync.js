@@ -19,6 +19,8 @@ export async function syncController({
     again = false,
     attempt = 0,
     problem,
+    reconnectTimer,
+    reconnects = 0,
     stream;
   const key = "wf-sync-token";
   let token = link ? sessionStorage.getItem(key + link.id) : "";
@@ -222,11 +224,14 @@ export async function syncController({
     }
   }
   function stopStream() {
+    clearTimeout(reconnectTimer);
+    reconnects = 0;
     stream?.abort();
     stream = null;
   }
   async function watch() {
     if (stream || !online() || !link || !token || !link.live) return;
+    clearTimeout(reconnectTimer);
     const watcher = new AbortController();
     stream = watcher;
     try {
@@ -245,11 +250,20 @@ export async function syncController({
       for (;;) {
         const { done, value } = await reader.read();
         if (done) return;
-        if (value.length && online()) schedule(250);
+        if (value.length && online()) {
+          reconnects = 0;
+          schedule(250);
+        }
       }
     } catch {
     } finally {
-      if (stream === watcher) stream = null;
+      if (stream === watcher) {
+        stream = null;
+        // The server compares the cursor at subscription time, catching
+        // edits made while the previous notification stream was down.
+        if (online() && !problem && reconnects < 4)
+          reconnectTimer = setTimeout(watch, 1500 * 2 ** reconnects++);
+      }
     }
   }
   function pause() {

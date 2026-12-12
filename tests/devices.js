@@ -216,6 +216,18 @@ try {
   });
   await value(a, 0, "后台已保存");
   console.log("模拟隐藏页不发请求，恢复可见后同步通过");
+  await state(b, "已同步");
+  const reconnect = b.waitForResponse(
+    (res) =>
+      res.url() === endpoint &&
+      res.request().postDataJSON()?.action === "watch" &&
+      res.ok(),
+  );
+  server.closeAllConnections();
+  await reconnect;
+  await row(a).fill("通知恢复");
+  await value(b, 0, "通知恢复");
+  console.log("通知流中断后自动重连并接收更新通过");
   assert.deepEqual(errors, []);
   console.log("断网本地提交、页面重开和自动补发通过");
 } catch (e) {

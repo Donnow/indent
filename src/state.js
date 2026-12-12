@@ -1,3 +1,4 @@
+import { createHistory } from "./history.js";
 import { createSyncWriter } from "./sync-write.js";
 import { validate } from "../shared/model.js";
 import { WindowList } from "./window.js";
@@ -8,6 +9,7 @@ export const PREF_KEY = "wf-outline-view-v2";
 /** @param {{bar: HTMLElement, side: HTMLElement, page: HTMLElement, pop: HTMLElement, toast: HTMLElement}} dom */
 export function createAppState(dom) {
   const writer = createSyncWriter();
+  const history = createHistory();
   const app = {
     ...dom,
     /** @type {import("../shared/model.js").Outline | null} */
@@ -33,14 +35,12 @@ export function createAppState(dom) {
     timer: null,
     list: new WindowList(),
     navList: new WindowList(dom.side),
-    undo: [],
-    redo: [],
+    endGroup: history.endGroup,
     positions: new Map(),
     selection: null,
     drag: null,
     pending: 0,
     failure: "",
-    lastEdit: 0,
     backupTimer: null,
     ime: false,
     dirty: false,
@@ -144,45 +144,29 @@ export function createAppState(dom) {
     change(label, fn, group = "") {
       const changes = app.model.change(fn);
       if (!changes.length) return;
-      const last = app.undo.at(-1);
-      if (
-        group &&
-        last?.group === group &&
-        Date.now() - app.lastEdit < 800 &&
-        last.changes.length === 1 &&
-        changes.length === 1
-      ) {
-        last.changes[0][2] = changes[0][2];
-      } else {
-        const active =
-          document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
-        app.undo.push({
-          label,
-          changes,
-          group,
-          current: app.current,
-          focus: active?.dataset.node,
-          field: active?.dataset.field,
-          pos:
-            active instanceof HTMLTextAreaElement ||
-            active instanceof HTMLInputElement
-              ? active.selectionStart
-              : null,
-        });
-        if (app.undo.length > 100) app.undo.shift();
-      }
-      app.lastEdit = Date.now();
-      app.redo.length = 0;
+      const active =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      history.record({
+        label,
+        changes,
+        group,
+        current: app.current,
+        focus: active?.dataset.node,
+        field: active?.dataset.field,
+        pos:
+          active instanceof HTMLTextAreaElement ||
+          active instanceof HTMLInputElement
+            ? active.selectionStart
+            : null,
+      });
       app.persist(changes, label);
     },
     restore(reverse = false) {
-      const item = (reverse ? app.redo : app.undo).pop();
-      if (!item) return;
-      app.lastEdit = 0;
-      const changes = app.model.apply(item.changes, reverse ? 2 : 1);
-      (reverse ? app.undo : app.redo).push(item);
+      const result = history.restore(app.model, reverse);
+      if (!result) return;
+      const { item, changes } = result;
       app.persist(changes, (reverse ? "重做" : "撤销") + item.label);
       app.current = app.get(item.current)?.id || "home";
       app.render();
@@ -230,7 +214,7 @@ export function createAppState(dom) {
             end = textEl?.selectionEnd ?? null;
           app.model.apply(changes, 2);
           // Undo frames reference the previous branch and cannot be replayed over a remote edit.
-          app.undo.length = app.redo.length = 0;
+          history.clear();
           app.render();
           if (focus) {
             const next = app.focusNode(

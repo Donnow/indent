@@ -386,11 +386,11 @@ export function createEditor(app, ops, blocks) {
     };
     e.onfocus = () => {
       resize(e);
-      app.lastEdit = 0;
+      app.endGroup();
     };
     e.onblur = () => {
       paint();
-      app.lastEdit = 0;
+      app.endGroup();
       if (title) {
         document.title = e.value + " · WorkFlowy";
         const last = document.querySelector("#crumb button:last-child");
@@ -412,7 +412,7 @@ export function createEditor(app, ops, blocks) {
     }
     e.addEventListener("compositionstart", () => {
       composing = true;
-      app.lastEdit = 0;
+      app.endGroup();
     });
     e.addEventListener("compositionend", () => {
       composing = false;

@@ -6,17 +6,26 @@
     "start": "python3 -m http.server 58241 --bind 127.0.0.1",
     "test": "node --test tests/*.test.js",
     "e2e": "node tests/e2e.js",
-    "format": "prettier --write src tests server/*.js index.html",
+    "lint": "eslint src server tests",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src tests server/*.js index.html eslint.config.js",
+    "format:check": "prettier --check src tests server/*.js index.html eslint.config.js",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run e2e",
     "build": "esbuild src/highlight.js --bundle --format=esm --minify --outfile=vendor/highlight.js",
     "math": "esbuild node_modules/katex/dist/katex.mjs --minify --format=esm --outfile=vendor/katex.js && cp node_modules/katex/dist/katex.min.css vendor/ && cp -R node_modules/katex/dist/fonts vendor/ && cp node_modules/katex/LICENSE vendor/LICENSE.katex.txt",
     "sync": "node server/local.js",
     "bundle": "mkdir -p dist && cp -R index.html src vendor dist/"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "highlight.js": "^11.12.0",
     "katex": "^0.19.1",
     "playwright-core": "^1.66.0",
-    "prettier": "^3.10.2"
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2"
   }
 }

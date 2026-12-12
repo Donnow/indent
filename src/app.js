@@ -42,10 +42,10 @@ const icon = (k) =>
   ' d="' +
   paths[k] +
   '"/></svg>';
-function el(parent, tag, cls = "", html = "", click) {
+function el(parent, tag, cls = "", text = "", click) {
   let e = document.createElement(tag);
   e.className = cls;
-  e.innerHTML = html;
+  if (text) e.textContent = text;
   if (click)
     e.onclick = (ev) => {
       ev.stopPropagation();
@@ -54,8 +54,13 @@ function el(parent, tag, cls = "", html = "", click) {
   parent.append(e);
   return e;
 }
+function elHtml(parent, tag, cls = "", html = "", click) {
+  let e = el(parent, tag, cls, "", click);
+  e.innerHTML = html;
+  return e;
+}
 function btn(p, k, label, click, c = "") {
-  let b = el(p, "button", c, icon(k), click);
+  let b = elHtml(p, "button", c, icon(k), click);
   b.title = label;
   b.setAttribute("aria-label", label);
   return b;
@@ -151,14 +156,22 @@ function change(label, fn, group = "") {
   ) {
     last.changes[0][2] = changes[0][2];
   } else {
+    const active =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     undo.push({
       label,
       changes,
       group,
       current,
-      focus: document.activeElement.dataset.node,
-      field: document.activeElement.dataset.field,
-      pos: document.activeElement.selectionStart,
+      focus: active?.dataset.node,
+      field: active?.dataset.field,
+      pos:
+        active instanceof HTMLTextAreaElement ||
+        active instanceof HTMLInputElement
+          ? active.selectionStart
+          : null,
     });
     if (undo.length > 100) undo.shift();
   }
@@ -202,10 +215,12 @@ function go(x, track = true) {
 function header() {
   bar.replaceChildren();
   btn(bar, "menu", "切换侧边栏", () => side.classList.toggle("off"));
-  for (let [k, a, b] of [
+  /** @type {[string, string[], string[]][]} */
+  const navStacks = [
     ["left", back, forward],
     ["right", forward, back],
-  ])
+  ];
+  for (let [k, a, b] of navStacks)
     btn(
       bar,
       k,
@@ -223,7 +238,7 @@ function header() {
   for (let x = here(); x && x.p; x = parent(x)) chain.unshift(x);
   for (let x of chain) {
     crumb.insertAdjacentHTML("beforeend", icon("right"));
-    el(crumb, "button", "", esc(x.t) || "未命名", () => go(x));
+    el(crumb, "button", "", x.t || "未命名", () => go(x));
   }
   crumb.scrollLeft = crumb.scrollWidth;
   if (searching) {
@@ -266,7 +281,8 @@ function header() {
 function sidebar() {
   side.replaceChildren();
   function link(k, label, fn) {
-    el(side, "div", "nav", icon(k) + label, fn);
+    const item = elHtml(side, "div", "nav", icon(k), fn);
+    item.append(label);
   }
   link("search", "搜索", () => {
     searching = true;
@@ -296,22 +312,22 @@ function sidebar() {
     ))
       if (d) items.push({ id: x.id, d: d - 1, height: 32 });
   navList.reset(el(side, "div", "virtual"), items, (container, item) => {
-    if (item.group)
-      return el(
+    if (item.group) {
+      const section = elHtml(
         container,
         "div",
         "section",
-        icon(item.id === "*" ? "star" : "home") +
-          item.group +
-          "<b>" +
-          icon(item.hide ? "right" : "down") +
-          "</b>",
+        icon(item.id === "*" ? "star" : "home"),
         () => {
           if (item.id === "*") hideStars = !hideStars;
           else hideHome = !hideHome;
           sidebar();
         },
       );
+      section.append(item.group);
+      elHtml(section, "b", "", icon(item.hide ? "right" : "down"));
+      return section;
+    }
     const { id, favorite, d } = item,
       x = get(id),
       open = expanded.has(id);
@@ -330,7 +346,7 @@ function sidebar() {
         save();
       });
     else if (!favorite) el(row, "i");
-    el(row, "span", "", esc(x.t) || "未命名").dataset.label = id;
+    el(row, "span", "", x.t || "未命名").dataset.label = id;
     row.oncontextmenu = (e) => {
       e.preventDefault();
       menu(get(id), row);
@@ -630,7 +646,8 @@ function richBlock(body, x) {
     return true;
   }
   if (x.kind === "divider") {
-    const line = el(body, "button", "rule", "<hr>", () => exitBlock(id));
+    const line = el(body, "button", "rule", "", () => exitBlock(id));
+    el(line, "hr");
     line.title = "在分割线后新建节点";
     line.dataset.node = id;
     line.onkeydown = (ev) => {
@@ -647,7 +664,7 @@ function richBlock(body, x) {
     img.src = x.image;
     img.alt = x.t || "插图";
     img.onclick = () => {
-      const d = dialog(x.t ? esc(x.t) : "查看图片");
+      const d = dialog(x.t || "查看图片");
       d.classList.add("lightbox");
       d.append(img.cloneNode());
     };
@@ -851,7 +868,11 @@ function editor(body, x, field = "t", title = false) {
     e.onpointerdown = (ev) => {
       if (ev.button !== 0 || ev.pointerType === "touch") return;
       const i = positions.get(id),
-        active = positions.get(document.activeElement.dataset.node);
+        activeEl =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null,
+        active = positions.get(activeEl?.dataset.node);
       if (ev.shiftKey && active != null && active !== i) {
         ev.preventDefault();
         select(selection?.a ?? active, i);
@@ -1146,10 +1167,10 @@ function star(x) {
 }
 function taskChange(x, label, fn, range) {
   const e = document.activeElement;
-  const editing = e.dataset.node === x.id && e.tagName === "TEXTAREA";
+  const editing = e instanceof HTMLTextAreaElement && e.dataset.node === x.id;
   const pos = editing ? e.selectionStart : x.t.length,
     end = editing ? e.selectionEnd : pos,
-    dir = e.selectionDirection;
+    dir = editing ? e.selectionDirection : undefined;
   change(label, fn);
   render();
   const next = focusNode(get(x.id), editing ? e.dataset.field : "t", pos);
@@ -1283,7 +1304,7 @@ function select(a, b) {
     row.classList.add("picked");
     row.scrollIntoView({ block: "nearest" });
     const e = document.activeElement;
-    if (e.tagName === "TEXTAREA")
+    if (e instanceof HTMLTextAreaElement)
       e.setSelectionRange(e.selectionStart, e.selectionStart);
   }
 }
@@ -1296,9 +1317,10 @@ document.addEventListener(
 );
 document.addEventListener("pointermove", (ev) => {
   if (drag == null || !ev.buttons) return;
-  const i = document
+  const target = document
     .elementFromPoint(ev.clientX, ev.clientY)
-    ?.closest("article .row")?.dataset.index;
+    ?.closest("article .row");
+  const i = target instanceof HTMLElement ? target.dataset.index : undefined;
   if (i != null && (+i !== drag || selection)) select(drag, +i);
 });
 document.addEventListener("pointerup", () => {
@@ -1350,15 +1372,15 @@ function batchIndent(out) {
   render();
   focusNode(get(ids[0]));
 }
-for (const name of ["copy", "cut"])
+for (const name of /** @type {const} */ (["copy", "cut"]))
   document.addEventListener(name, (ev) => {
     if (!selection || !page.contains(document.activeElement)) return;
     const text = roots()
       .map((x) => markdown(model.walk(x.id)))
       .join("\n");
     ev.preventDefault();
-    ev.clipboardData.setData("text/plain", text);
-    ev.clipboardData.setData("application/x-outline-md", text);
+    ev.clipboardData?.setData("text/plain", text);
+    ev.clipboardData?.setData("application/x-outline-md", text);
     if (name === "cut") deleteSelected();
   });
 function paste(e, rows) {
@@ -1548,7 +1570,7 @@ function dialog(title) {
   return d;
 }
 function help() {
-  el(
+  elHtml(
     dialog("编辑帮助"),
     "div",
     "guide",
@@ -1635,13 +1657,11 @@ async function versions() {
         d,
         "button",
         "option",
-        esc(
-          new Date(h.time).toLocaleString() +
-            " · " +
-            h.label +
-            " 前  v" +
-            (rev - history.length + i),
-        ),
+        new Date(h.time).toLocaleString() +
+          " · " +
+          h.label +
+          " 前  v" +
+          (rev - history.length + i),
         async () => {
           const rows = new Map(base);
           for (let j = history.length - 1; j >= i; j--)
@@ -1658,12 +1678,18 @@ async function versions() {
       );
     }
   } catch (err) {
-    el(d, "p", "", "历史不可用：" + esc(err.message));
+    el(d, "p", "", "历史不可用：" + err.message);
   }
 }
 document.addEventListener("pointerdown", (e) => {
+  if (!(e.target instanceof Node)) return;
   if (!pop.contains(e.target)) pop.hidden = true;
-  if (innerWidth <= 780 && e.target.closest("main")) side.classList.add("off");
+  if (
+    innerWidth <= 780 &&
+    e.target instanceof Element &&
+    e.target.closest("main")
+  )
+    side.classList.add("off");
 });
 document.addEventListener("keydown", (e) => {
   if (e.isComposing || e.keyCode === 229 || $("dialog") || !model) return;
@@ -1683,7 +1709,10 @@ document.addEventListener("keydown", (e) => {
       header();
       $("#search").select();
     }
-    if ((k === "z" || k === "y") && !e.target.matches("input")) {
+    if (
+      (k === "z" || k === "y") &&
+      !(e.target instanceof Element && e.target.matches("input"))
+    ) {
       e.preventDefault();
       restore(k === "y" || e.shiftKey);
     }
@@ -1758,25 +1787,30 @@ document.addEventListener("visibilitychange", () => {
 });
 async function applySync(changes, reset) {
   const e = document.activeElement;
-  const focus = e.dataset.node,
-    field = e.dataset.field,
-    start = e.selectionStart,
-    end = e.selectionEnd;
+  const active = e instanceof HTMLElement ? e : null;
+  const textEl =
+    e instanceof HTMLTextAreaElement || e instanceof HTMLInputElement
+      ? e
+      : null;
+  const focus = active?.dataset.node,
+    field = active?.dataset.field,
+    start = textEl?.selectionStart ?? null,
+    end = textEl?.selectionEnd ?? null;
   pending++;
   status();
-  const commit = db.commit(changes, "设备同步", reset);
   try {
+    await db.commit(changes, "设备同步", reset);
     if (changes.length) {
       model.apply(changes, 2);
       // Undo frames reference the previous branch and cannot be replayed over a remote edit.
       undo.length = redo.length = 0;
       render();
       if (focus) {
-        const next = focusNode(get(focus), field, start);
-        if (next && end != null) next.setSelectionRange(start, end);
+        const next = focusNode(get(focus), field, start ?? Infinity);
+        if (next && start != null && end != null)
+          next.setSelectionRange(start, end);
       }
     }
-    await commit;
     scheduleBackup();
   } catch (err) {
     failure = err.message;
@@ -1790,7 +1824,7 @@ async function applySync(changes, reset) {
 boot().catch(async (err) => {
   page.replaceChildren();
   el(page, "h2", "", "大纲加载失败，已停止写入");
-  el(page, "p", "", esc(err.message));
+  el(page, "p", "", err.message);
   if (db) {
     const keys = await db.backupKeys().catch(() => []);
     for (const key of keys.reverse()) {

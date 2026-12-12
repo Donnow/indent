@@ -249,8 +249,8 @@ export function renderGrid(
     if (k.startsWith("Arrow")) {
       stop();
       choose(
-        r + (k === "ArrowDown") - (k === "ArrowUp"),
-        c + (k === "ArrowRight") - (k === "ArrowLeft"),
+        r + Number(k === "ArrowDown") - Number(k === "ArrowUp"),
+        c + Number(k === "ArrowRight") - Number(k === "ArrowLeft"),
         ev.shiftKey,
       );
     }
@@ -278,7 +278,8 @@ export function renderGrid(
       return row.map((v, j) => {
         const td = el(tr, i === 0 && g.header ? "th" : "td");
         td.style.textAlign = g.align[j];
-        const preview = el(td, "div", "cell-preview", inline(v));
+        const preview = el(td, "div", "cell-preview");
+        preview.innerHTML = inline(v);
         const input = el(td, "textarea", "cell");
         input.setAttribute(
           "aria-label",

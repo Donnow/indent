@@ -1,6 +1,12 @@
 import { validGrid } from "./table-data.js";
+/**
+ * @param {string} [t]
+ * @param {Partial<import("../types/outline.d.ts").OutlineNode>} [props]
+ * @returns {import("../types/outline.d.ts").OutlineNode}
+ */
 export const make = (t = "", props = {}) => ({
   id: crypto.randomUUID(),
+  p: null,
   t,
   c: [],
   ...props,
@@ -15,6 +21,30 @@ export function migrate(root) {
   }
   return rows;
 }
+function validateNode(id, x) {
+  if (
+    !x ||
+    typeof id !== "string" ||
+    !id ||
+    x.id !== id ||
+    (id === "home"
+      ? x.p !== null
+      : typeof x.p !== "string" || !x.p || x.p === id) ||
+    !Array.isArray(x.c) ||
+    typeof x.t !== "string" ||
+    (x.kind != null &&
+      !["table", "image", "quote", "math", "divider"].includes(x.kind)) ||
+    (x.kind === "table" && !validGrid(x.table)) ||
+    (x.kind === "image" &&
+      (typeof x.image !== "string" ||
+        !/^data:image\/(png|jpe?g|gif|webp|avif);base64,[a-z\d+/=]+$/i.test(
+          x.image,
+        ))) ||
+    (x.note != null && typeof x.note !== "string") ||
+    (x.lang != null && typeof x.lang !== "string")
+  )
+    throw Error("节点格式或父子关系异常");
+}
 export function validate(rows) {
   const map = new Map(rows.map((x) => [x.id, x]));
   if (map.size !== rows.length) throw Error("节点编号重复");
@@ -22,25 +52,8 @@ export function validate(rows) {
   while (stack.length) {
     const [id, p] = stack.pop(),
       x = map.get(id);
-    if (
-      !x ||
-      typeof id !== "string" ||
-      !id ||
-      x.p !== p ||
-      !Array.isArray(x.c) ||
-      typeof x.t !== "string" ||
-      (x.kind != null &&
-        !["table", "image", "quote", "math", "divider"].includes(x.kind)) ||
-      (x.kind === "table" && !validGrid(x.table)) ||
-      (x.kind === "image" &&
-        (typeof x.image !== "string" ||
-          !/^data:image\/(png|jpe?g|gif|webp|avif);base64,[a-z\d+/=]+$/i.test(
-            x.image,
-          ))) ||
-      (x.note != null && typeof x.note !== "string") ||
-      (x.lang != null && typeof x.lang !== "string")
-    )
-      throw Error("节点格式或父子关系异常");
+    validateNode(id, x);
+    if (x.p !== p) throw Error("节点格式或父子关系异常");
     map.delete(id);
     for (const child of x.c) stack.push([child, id]);
   }
@@ -101,7 +114,7 @@ export class Outline {
       }
     return result;
   }
-  *walk(id, visible = () => true, open = () => true) {
+  *walk(id, visible = (_x) => true, open = (_x) => true) {
     const stack = [[id, 0]];
     while (stack.length) {
       const [key, d] = stack.pop(),
@@ -115,6 +128,7 @@ export class Outline {
   change(fn) {
     const before = new Map();
     const put = (id, x) => {
+      if (x !== undefined) validateNode(id, x);
       if (!before.has(id)) before.set(id, this.rows.get(id));
       this.set(id, x);
     };

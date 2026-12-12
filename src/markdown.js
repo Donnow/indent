@@ -151,6 +151,7 @@ export function inline(text) {
     },
   );
   const html = source.replace(
+    // eslint-disable-next-line no-control-regex
     /`([^`]+)`|\*\*(.+?)\*\*|~~(.+?)~~|==(.+?)==|\*([^*]+)\*|\[([^\]]+)\]\((https?:\/\/[^\s"<>\x00]+)\)|#[\w\u4e00-\u9fff]+/g,
     (m, code, bold, del, mark, em, label, url) => {
       if (label)
@@ -178,6 +179,7 @@ export function inline(text) {
       );
     },
   );
+  // eslint-disable-next-line no-control-regex
   const rich = html.replace(/\u0000(\d+)\u0000/g, (m, i) => math[i] ?? m);
   return heading
     ? '<span class="h' + heading[1].length + '">' + rich + "</span>"

@@ -64,6 +64,12 @@ try {
   await page.locator(".sheet-more").click();
   await page.getByText("删除列", { exact: true }).click();
   assert.equal(await cells.count(), 9);
+  await page.locator(".sheet-more").click();
+  await page.getByText("编辑 Markdown", { exact: true }).click();
+  const source = page.locator(".table-source");
+  await source.fill((await source.inputValue()).replace("项目", "事项"));
+  await page.getByText("应用", { exact: true }).click();
+  assert.equal(await cells.first().inputValue(), "事项");
   await press("Meta+Enter");
   await type("/math");
   await press("Enter");
@@ -79,6 +85,20 @@ try {
   assert.equal(await page.locator(".rule").count(), 1);
   await page.waitForSelector("article .row textarea:focus");
   await type("/image");
+  await page.locator("#pop .cmd.active").filter({ hasText: "图片" }).waitFor();
+  const [empty] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    press("Enter"),
+  ]);
+  await empty.setFiles({
+    name: "empty.png",
+    mimeType: "image/png",
+    buffer: Buffer.alloc(0),
+  });
+  await page.getByText(/图片文件为空/).waitFor();
+  assert.equal(await page.locator(".picture img").count(), 0);
+  await press("Backspace");
+  await type("e");
   await page.locator("#pop .cmd.active").filter({ hasText: "图片" }).waitFor();
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
@@ -104,6 +124,7 @@ try {
   assert.equal(await page.locator(".picture img").count(), 1);
   assert.equal(await page.locator(".katex").count(), 2);
   assert.equal(await cells.count(), 13);
+  assert.equal(await cells.first().inputValue(), "事项");
   await page
     .locator(".sheet-bar")
     .first()
@@ -149,7 +170,7 @@ try {
     .filter({ hasText: "今天" })
     .first()
     .click();
-  assert.equal(await cells.first().inputValue(), "项目");
+  assert.equal(await cells.first().inputValue(), "事项");
   assert.equal(
     await page
       .locator(".sheet th")

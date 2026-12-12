@@ -20,7 +20,7 @@
 
 ## 开发与测试
 
-使用 Node 22.17+ 和 npm ci 安装开发工具。npm run build 重建已随项目提供的高亮模块，npm test 运行模型测试。启动页面后用 npm run e2e 运行隔离的 Chromium 测试。可用 CHROME 指定浏览器路径，BENCH=1 npm run e2e 额外验证十万条同级短笔记。测试会在隔离上下文中操作剪贴板。
+使用 Node 24+ 和 npm ci 安装开发工具。运行 `npm run check` 检查格式、ESLint、类型、单元测试及浏览器测试。npm run build 重建已随项目提供的高亮模块，npm test 运行模型测试。npm run e2e 自动启动临时站点，运行隔离的 Chromium 测试。可用 CHROME 指定浏览器路径，BENCH=1 npm run e2e 额外验证十万条同级短笔记。测试会在隔离上下文中操作剪贴板。
 
 src/model.js 管理平铺节点、反向变更和字符索引。src/window.js 通过树状数组维护行高与可见范围。src/storage.js 管理事务和快照。src/markdown.js 处理大纲文本。src/app.js 负责界面和事件。输入仅更新当前行和索引，结构变更仍会重建可见行清单。大批量导入、全量快照和宽泛查询仍可能占用主线程。
 

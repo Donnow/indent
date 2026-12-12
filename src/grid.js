@@ -9,7 +9,7 @@ import { inline } from "./markdown.js";
 export function renderGrid(
   host,
   x,
-  { el, write, exit, dialog, message, plain },
+  { el, write, currentTable, exit, dialog, message, plain },
 ) {
   let g = x.table,
     r = 0,
@@ -102,6 +102,7 @@ export function renderGrid(
                 : "",
         );
     });
+    next.layout = crypto.randomUUID();
     const n = op === "删除" ? idx : dest;
     apply(next, row ? n : r, row ? c : n);
   }
@@ -114,17 +115,24 @@ export function renderGrid(
     return button;
   }
   function source() {
+    const original = g;
     const d = dialog("编辑表格 Markdown");
     const text = el(d, "textarea", "table-source");
     text.value = tableMarkdown(g);
     const err = el(d, "div", "math-error");
     action(d, "应用", () => {
+      if (!wrap.isConnected || currentTable() !== original) {
+        err.textContent =
+          "表格已更新或视图已刷新。请复制草稿，关闭后重新打开表格。";
+        return;
+      }
       const lines = text.value.trim().split("\n"),
         data = readTable(lines, 0);
       if (!data || data.end !== lines.length - 1) {
         err.textContent = "请保留列名和分隔行，检查每一行的竖线。";
         return;
       }
+      data.table.layout = crypto.randomUUID();
       data.table.header = g.header;
       data.table.widths = data.table.widths.map((w, i) => g.widths[i] ?? w);
       d.close();
@@ -249,8 +257,8 @@ export function renderGrid(
     if (k.startsWith("Arrow")) {
       stop();
       choose(
-        r + (k === "ArrowDown") - (k === "ArrowUp"),
-        c + (k === "ArrowRight") - (k === "ArrowLeft"),
+        r + Number(k === "ArrowDown") - Number(k === "ArrowUp"),
+        c + Number(k === "ArrowRight") - Number(k === "ArrowLeft"),
         ev.shiftKey,
       );
     }
@@ -278,7 +286,8 @@ export function renderGrid(
       return row.map((v, j) => {
         const td = el(tr, i === 0 && g.header ? "th" : "td");
         td.style.textAlign = g.align[j];
-        const preview = el(td, "div", "cell-preview", inline(v));
+        const preview = el(td, "div", "cell-preview");
+        preview.innerHTML = inline(v);
         const input = el(td, "textarea", "cell");
         input.setAttribute(
           "aria-label",
@@ -400,6 +409,7 @@ export function renderGrid(
             };
             handle.onlostpointercapture = () => {
               handle.onpointermove = null;
+              if (!wrap.isConnected || currentTable() !== g) return;
               const next = g.widths.slice();
               next[j] = width;
               g = { ...g, widths: next };

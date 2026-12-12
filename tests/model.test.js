@@ -45,3 +45,22 @@ test("可变行高定位", () => {
   assert.equal(heights.at(88), 1);
   assert.equal(heights.at(89), 2);
 });
+test("非法图片和表格在本地写入时回滚整个编辑及搜索索引", () => {
+  const model = new Outline(seed());
+  for (const props of [
+    { kind: "image", image: "data:image/png;base64," },
+    { kind: "table", table: {} },
+  ]) {
+    assert.throws(
+      () =>
+        model.change(({ patch }) => {
+          patch("a", { t: "临时改动" });
+          patch("b", props);
+        }),
+      /节点格式/,
+    );
+    assert.deepEqual([...model.rows.values()], seed());
+    assert.equal(model.search("临时").size, 0);
+    assert.ok(model.search("摘录").has("a"));
+  }
+});

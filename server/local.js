@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { resolve, join } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { api } from "./api.js";
+import { api, head } from "./api.js";
 export function sqlite(file = ":memory:") {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
@@ -38,6 +38,7 @@ export function sqlite(file = ":memory:") {
   };
 }
 export function serve(db, token, origin = "http://127.0.0.1:58241") {
+  const watchers = new Set();
   return createServer(async (req, res) => {
     try {
       if (
@@ -78,16 +79,36 @@ export function serve(db, token, origin = "http://127.0.0.1:58241") {
         }
         chunks.push(chunk);
       }
+      const body = Buffer.concat(chunks);
+      const command = JSON.parse(body);
+      if (command.action === "watch") {
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-store",
+        });
+        res.flushHeaders();
+        watchers.add(res);
+        res.on("close", () => watchers.delete(res));
+        if ((await head(db)).rev !== command.cursor)
+          res.write("data: refresh\n\n");
+        return;
+      }
       const reply = await api(
         new Request("http://localhost/api/sync", {
           method: "POST",
           headers: { authorization: req.headers.authorization },
-          body: Buffer.concat(chunks),
+          body,
         }),
         db,
         token,
       );
       res.writeHead(reply.status, Object.fromEntries(reply.headers));
+      if (reply.ok && command.action === "head") {
+        res.end(JSON.stringify({ ...(await reply.json()), live: true }));
+        return;
+      }
+      if (reply.ok && command.action === "push")
+        for (const stream of watchers) stream.write("data: refresh\n\n");
       res.end(await reply.text());
     } catch {
       res.writeHead(500);

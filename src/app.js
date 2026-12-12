@@ -1,3 +1,4 @@
+import { syncController } from "./sync.js";
 import { renderGrid } from "./grid.js";
 import { grid, fillGrid, fromTSV } from "./table-data.js";
 import { formula } from "./formula.js";
@@ -83,7 +84,9 @@ const get = (id) => model.rows.get(id),
 let pending = 0,
   failure = "",
   lastEdit = 0,
-  savedAt = 0,
+  sync,
+  backupTimer,
+  ime = false,
   dirty = false,
   md = true;
 const pref = "wf-outline-view-v2";
@@ -115,7 +118,8 @@ function persist(changes, label) {
   status();
   db.commit(changes, label)
     .then(() => {
-      dirty = true;
+      scheduleBackup();
+      sync?.dirty();
     })
     .catch((err) => {
       if (!failure) {
@@ -252,6 +256,8 @@ function header() {
     () => star(here()),
     here().star ? "starred" : "",
   );
+  el(bar, "button", "", "仅本地", () => sync?.panel()).id = "sync";
+  sync?.status();
   el(bar, "button", "", "", versions).id = "status";
   status();
   btn(bar, "more", "页面选项", (e) => menu(here(), e.currentTarget, true));
@@ -1509,6 +1515,7 @@ function menu(x, a, isPage = false) {
       ["save", "导出完整备份", () => exportJSON()],
       ["plus", "导入 Markdown / JSON", importFile],
       ["clock", "历史版本与备份", versions],
+      ["save", "设备同步", () => sync?.panel()],
       ["note", "编辑帮助", help],
     );
   if (x.p)
@@ -1705,23 +1712,79 @@ async function boot() {
   recent = state?.recent || [];
   expanded = new Set(state?.expanded || []);
   side.classList.toggle("off", innerWidth <= 780);
+  sync = await syncController({
+    db,
+    rows: () => model.rows,
+    apply: applySync,
+    notify: message,
+    dialog,
+    el,
+    exportJSON,
+    ready: () => !pending && !failure && !ime,
+  });
   render();
-  async function checkpoint() {
-    if (failure || pending || !dirty) return;
-    dirty = false;
-    try {
-      await db.backup();
-      savedAt = Date.now();
-    } catch {
-      dirty = true;
-      message("自动备份失败，请导出 JSON");
-    }
-  }
+  if (!(await db.backupKeys()).length) await checkpoint();
+  else if (!(await db.backupKeys()).includes(db.revision())) scheduleBackup();
+}
+document.addEventListener("compositionstart", () => (ime = true), true);
+document.addEventListener("compositionend", () => (ime = false), true);
+function scheduleBackup() {
   dirty = true;
-  await checkpoint();
-  setInterval(() => {
-    if (Date.now() - savedAt >= 300000) checkpoint();
-  }, 30000);
+  if (!backupTimer && !document.hidden)
+    backupTimer = setTimeout(checkpoint, 300000);
+}
+async function checkpoint() {
+  clearTimeout(backupTimer);
+  backupTimer = null;
+  if (failure) return;
+  if (pending || document.hidden) {
+    scheduleBackup();
+    return;
+  }
+  dirty = false;
+  try {
+    await db.backup();
+  } catch {
+    dirty = true;
+    message("自动备份失败，请导出 JSON");
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(backupTimer);
+    backupTimer = null;
+  } else if (dirty) scheduleBackup();
+});
+async function applySync(changes, reset) {
+  const e = document.activeElement;
+  const focus = e.dataset.node,
+    field = e.dataset.field,
+    start = e.selectionStart,
+    end = e.selectionEnd;
+  pending++;
+  status();
+  const commit = db.commit(changes, "设备同步", reset);
+  try {
+    if (changes.length) {
+      model.apply(changes, 2);
+      // Undo frames reference the previous branch and cannot be replayed over a remote edit.
+      undo.length = redo.length = 0;
+      render();
+      if (focus) {
+        const next = focusNode(get(focus), field, start);
+        if (next && end != null) next.setSelectionRange(start, end);
+      }
+    }
+    await commit;
+    scheduleBackup();
+  } catch (err) {
+    failure = err.message;
+    message("同步写入失败，请导出本地备份");
+    throw err;
+  } finally {
+    pending--;
+    status();
+  }
 }
 boot().catch(async (err) => {
   page.replaceChildren();

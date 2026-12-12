@@ -36,13 +36,16 @@ export class Heights {
 export class WindowList {
   mounted = new Map();
   cache = new Map();
+  /** @param {Window | HTMLElement} [scroll] */
   constructor(scroll = window) {
+    /** @type {Window | HTMLElement} */
     this.scroll = scroll;
     this.observer = new ResizeObserver((entries) => {
       let changed = false;
       for (const entry of entries) {
-        const row = entry.target,
-          i = +row.dataset.index;
+        const row = entry.target;
+        if (!(row instanceof HTMLElement)) continue;
+        const i = +row.dataset.index;
         if (this.mounted.get(i) !== row) continue;
         const h = row.offsetHeight;
         if (h && this.sizes[i] !== h) {
@@ -76,16 +79,16 @@ export class WindowList {
   }
   draw() {
     if (!this.container?.isConnected) return;
-    const win = this.scroll === window;
+    const scroller = this.scroll instanceof HTMLElement ? this.scroll : null;
     this.container.style.height = this.heights.top(this.items.length) + "px";
     const offset =
-      (win ? 0 : this.scroll.getBoundingClientRect().top) -
+      (scroller ? scroller.getBoundingClientRect().top : 0) -
       this.container.getBoundingClientRect().top;
     const start = this.heights.at(offset - 450),
       end = Math.min(
         this.items.length,
         this.heights.at(
-          offset + (win ? innerHeight : this.scroll.clientHeight) + 450,
+          offset + (scroller ? scroller.clientHeight : innerHeight) + 450,
         ) + 1,
       );
     for (const [i, row] of this.mounted) {

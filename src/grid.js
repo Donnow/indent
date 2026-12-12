@@ -249,8 +249,8 @@ export function renderGrid(
     if (k.startsWith("Arrow")) {
       stop();
       choose(
-        r + (k === "ArrowDown") - (k === "ArrowUp"),
-        c + (k === "ArrowRight") - (k === "ArrowLeft"),
+        r + Number(k === "ArrowDown") - Number(k === "ArrowUp"),
+        c + Number(k === "ArrowRight") - Number(k === "ArrowLeft"),
         ev.shiftKey,
       );
     }

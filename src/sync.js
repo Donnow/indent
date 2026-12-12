@@ -27,7 +27,7 @@ export async function syncController({
   function status(label = state) {
     state = label;
     const b = document.querySelector("#sync");
-    if (b) {
+    if (b instanceof HTMLElement) {
       b.textContent = label;
       b.title = "设备同步 · " + label;
       b.classList.toggle("error", !!problem || label === "同步失败");

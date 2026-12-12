@@ -80,7 +80,7 @@ export function serve(db, token, origin = "http://127.0.0.1:58241") {
         chunks.push(chunk);
       }
       const body = Buffer.concat(chunks);
-      const command = JSON.parse(body);
+      const command = JSON.parse(body.toString("utf8"));
       if (command.action === "watch") {
         res.writeHead(200, {
           "Content-Type": "text/event-stream",

@@ -1,6 +1,12 @@
 import { validGrid } from "./table-data.js";
+/**
+ * @param {string} [t]
+ * @param {Partial<import("../types/outline.d.ts").OutlineNode>} [props]
+ * @returns {import("../types/outline.d.ts").OutlineNode}
+ */
 export const make = (t = "", props = {}) => ({
   id: crypto.randomUUID(),
+  p: null,
   t,
   c: [],
   ...props,
@@ -101,7 +107,7 @@ export class Outline {
       }
     return result;
   }
-  *walk(id, visible = () => true, open = () => true) {
+  *walk(id, visible = (_x) => true, open = (_x) => true) {
     const stack = [[id, 0]];
     while (stack.length) {
       const [key, d] = stack.pop(),

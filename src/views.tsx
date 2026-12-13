@@ -1,3 +1,4 @@
+import { setPageTitle } from "./ui/title.ts";
 import { render as mount } from "solid-js/web";
 import type { OutlineNode } from "../types/outline.d.ts";
 import type { ViewState, Operations, Editor, Dialogs } from "../types/ui.d.ts";
@@ -81,7 +82,7 @@ export function createViews(
     }
     app.pop.hidden = true;
     app.current = app.here().id;
-    document.title = app.here().t + " · WorkFlowy";
+    setPageTitle(app.here().t);
     sidebar();
     content();
     header();

@@ -1,3 +1,4 @@
+import { setPageTitle } from "../../ui/title.ts";
 import type { EditorState, Operations, Blocks } from "../../../types/ui.d.ts";
 import { fillGrid, fromTSV, grid } from "../../../shared/domain/table-data.js";
 import { formula } from "../../formula.js";
@@ -141,7 +142,7 @@ export function createEditor(
       paint();
       app.endGroup();
       if (title) {
-        document.title = e.value + " · WorkFlowy";
+        setPageTitle(e.value);
       }
     };
     let composing = false;

@@ -12,10 +12,7 @@ const seed = () =>
 test("迁移，搜索，批量删除，撤销和重做", () => {
   const m = new Outline(seed());
   assert.deepEqual([...m.search("文搜")], ["b", "a", "home"]);
-  const diff = m.change(({ drop, detach }) => {
-    detach("a");
-    drop("a");
-  });
+  const diff = m.change((tx) => tx.removeSubtrees(["a"]));
   assert.equal(m.search("中文").size, 0);
   m.apply(diff, 1);
   assert.deepEqual([...m.rows.values()], seed());

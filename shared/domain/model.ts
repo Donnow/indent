@@ -6,7 +6,7 @@ export interface Transaction {
   patch(id: string, props: Partial<OutlineNode>): void;
   splice(parent: string, start: number, count: number, ids?: string[]): void;
   detach(id: string): void;
-  drop(id: string): void;
+  removeSubtrees(ids: string[]): string | undefined;
   insert(parent: string, index: number, rows: OutlineNode[]): void;
 }
 export const make = (
@@ -160,8 +160,30 @@ export class Outline {
       const { p } = this.rows.get(id);
       splice(p, this.rows.get(p).c.indexOf(id), 1);
     };
-    const drop = (id: string) => {
-      for (const [x] of this.walk(id)) put(x.id);
+    // Collect before modifying: overlapping selections must not delete a
+    // descendant twice, and each surviving parent is rewritten only once.
+    const removeSubtrees = (ids: string[]) => {
+      const removed = new Set<string>();
+      const stack = [...ids];
+      while (stack.length) {
+        const id = stack.pop();
+        if (removed.has(id)) continue;
+        const node = this.rows.get(id);
+        if (!node?.p) return;
+        removed.add(id);
+        for (const child of node.c) stack.push(child);
+      }
+      const parents = new Set<string>();
+      for (const id of ids) {
+        const parentId = this.rows.get(id).p;
+        if (!removed.has(parentId)) parents.add(parentId);
+      }
+      for (const parentId of parents) {
+        const parent = this.rows.get(parentId);
+        patch(parentId, { c: parent.c.filter((id) => !removed.has(id)) });
+      }
+      for (const id of removed) put(id);
+      return parents.values().next().value;
     };
     const insert = (p: string, i: number, rows: OutlineNode[]) => {
       const roots = [];
@@ -173,7 +195,7 @@ export class Outline {
       patch(p, { fold: false });
     };
     try {
-      fn({ put, patch, splice, detach, drop, insert });
+      fn({ put, patch, splice, detach, removeSubtrees, insert });
     } catch (err) {
       for (const [id, x] of before) this.set(id, x);
       throw err;

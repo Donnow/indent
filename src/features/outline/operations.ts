@@ -87,14 +87,24 @@ export function createOperations(app: OperationState) {
   }
 
   function remove(x: OutlineNode) {
-    if (!x.p) return;
-    app.change("删除", ({ detach, drop }) => {
-      detach(x.id);
-      drop(x.id);
+    removeNodes([x.id]);
+  }
+
+  function removeNodes(ids: string[], selectionStart?: number) {
+    let parentId: string | undefined;
+    const batch = selectionStart !== undefined;
+    app.change(batch ? "批量删除" : "删除", (tx) => {
+      parentId = tx.removeSubtrees(ids);
     });
-    if (!app.get(app.current)) app.current = x.p;
+    if (!parentId) return;
+    if (!app.get(app.current)) app.current = parentId;
     app.render();
-    app.message("已删除", true);
+    if (batch)
+      app.focusNode(
+        app.get(app.list.items[Math.max(0, selectionStart - 1)]?.id) ||
+          app.here(),
+      );
+    app.message(batch ? "已删除所选节点及其子节点" : "已删除", true);
   }
 
   function move(x: OutlineNode, p: string, before?: string) {
@@ -214,22 +224,13 @@ export function createOperations(app: OperationState) {
     return result;
   }
 
-  function erase(tx: Transaction, xs: OutlineNode[]) {
-    const ids = new Set(xs.map((x) => x.id));
-    for (const p of new Set(xs.map((x) => x.p)))
-      tx.patch(p, { c: app.get(p).c.filter((id) => !ids.has(id)) });
-    for (const id of ids) tx.drop(id);
-  }
-
   function deleteSelected() {
-    const xs = roots(),
-      i = app.positions.get(xs[0].id);
-    app.change("批量删除", (tx) => erase(tx, xs));
-    app.render();
-    app.focusNode(
-      app.get(app.list.items[Math.max(0, i - 1)]?.id) || app.here(),
-    );
-    app.message("已删除所选节点及其子节点", true);
+    const targets = roots();
+    if (targets.length)
+      removeNodes(
+        targets.map((node) => node.id),
+        app.positions.get(targets[0].id),
+      );
   }
 
   function batchIndent(out: boolean) {
@@ -261,15 +262,14 @@ export function createOperations(app: OperationState) {
       pos = target.t.length;
     app.change("粘贴", (tx) => {
       if (xs.length) {
-        erase(tx, xs);
+        tx.removeSubtrees(xs.map((node) => node.id));
         tx.insert(p.id, i, rows);
         return;
       }
       const left = x.t.slice(0, e.selectionStart),
         right = x.t.slice(e.selectionEnd);
       if (!x.t && !x.c.length && !x.note && !x.star && !x.task && !x.bold) {
-        tx.detach(x.id);
-        tx.drop(x.id);
+        tx.removeSubtrees([x.id]);
         tx.insert(p.id, i, rows);
         return;
       }

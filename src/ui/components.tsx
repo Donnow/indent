@@ -41,12 +41,16 @@ export function Tool(props: {
 export function mountRow(container: HTMLElement, view: () => JSX.Element) {
   return createRoot((dispose) => {
     // Solid Refresh can wrap component output in a reactive accessor.
-    const row = children(view)();
-    if (!(row instanceof HTMLElement)) {
+    try {
+      const row = children(view)();
+      if (!(row instanceof HTMLElement)) {
+        throw Error("虚拟列表行需要一个根元素");
+      }
+      container.append(row);
+      return { row, dispose };
+    } catch (error) {
       dispose();
-      throw Error("虚拟列表行需要一个根元素");
+      throw error;
     }
-    container.append(row);
-    return { row, dispose };
   });
 }

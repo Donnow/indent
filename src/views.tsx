@@ -22,7 +22,7 @@ export function createViews(
   );
   const { Sidebar, sidebar } = createSidebar(app, ops, dialogs, go, header);
   const rowActions = { app, ops, ed, dialogs, go };
-  let mounted = false;
+  const disposers: (() => void)[] = [];
   function go(x: OutlineNode, track = true) {
     if (!x) return;
     if (track && app.current !== x.id) {
@@ -75,10 +75,9 @@ export function createViews(
   }
 
   function render() {
-    if (!mounted) {
-      mount(() => <Header />, app.bar);
-      mount(() => <Sidebar />, app.side);
-      mounted = true;
+    if (!disposers.length) {
+      disposers.push(mount(() => <Header />, app.bar));
+      disposers.push(mount(() => <Sidebar />, app.side));
     }
     app.pop.hidden = true;
     app.current = app.here().id;
@@ -89,5 +88,12 @@ export function createViews(
     app.save();
   }
 
-  return { go, render, header };
+  return {
+    go,
+    render,
+    header,
+    dispose() {
+      for (const dispose of disposers.splice(0)) dispose();
+    },
+  };
 }

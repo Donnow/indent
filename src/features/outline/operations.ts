@@ -295,38 +295,51 @@ export function createOperations(app: OperationState) {
     app.focusNode(app.get(target.id), "t", pos);
   }
 
-  function bindSelectionEvents() {
+  function bindSelectionEvents(signal: AbortSignal) {
     document.addEventListener(
       "pointerdown",
       (ev) => {
         if (!ev.shiftKey) select();
       },
-      true,
+      { capture: true, signal },
     );
-    document.addEventListener("pointermove", (ev) => {
-      if (app.drag == null || !ev.buttons) return;
-      const target = document
-        .elementFromPoint(ev.clientX, ev.clientY)
-        ?.closest("article .row");
-      const i =
-        target instanceof HTMLElement ? target.dataset.index : undefined;
-      if (i != null && (+i !== app.drag || app.selection)) select(app.drag, +i);
-    });
-    document.addEventListener("pointerup", () => {
-      app.drag = null;
-    });
+    document.addEventListener(
+      "pointermove",
+      (ev) => {
+        if (app.drag == null || !ev.buttons) return;
+        const target = document
+          .elementFromPoint(ev.clientX, ev.clientY)
+          ?.closest("article .row");
+        const i =
+          target instanceof HTMLElement ? target.dataset.index : undefined;
+        if (i != null && (+i !== app.drag || app.selection))
+          select(app.drag, +i);
+      },
+      { signal },
+    );
+    document.addEventListener(
+      "pointerup",
+      () => {
+        app.drag = null;
+      },
+      { signal },
+    );
     for (const name of ["copy", "cut"] as const)
-      document.addEventListener(name, (ev) => {
-        if (!app.selection || !app.page.contains(document.activeElement))
-          return;
-        const text = roots()
-          .map((x) => markdown(app.model.walk(x.id)))
-          .join("\n");
-        ev.preventDefault();
-        ev.clipboardData?.setData("text/plain", text);
-        ev.clipboardData?.setData("application/x-outline-md", text);
-        if (name === "cut") deleteSelected();
-      });
+      document.addEventListener(
+        name,
+        (ev) => {
+          if (!app.selection || !app.page.contains(document.activeElement))
+            return;
+          const text = roots()
+            .map((x) => markdown(app.model.walk(x.id)))
+            .join("\n");
+          ev.preventDefault();
+          ev.clipboardData?.setData("text/plain", text);
+          ev.clipboardData?.setData("application/x-outline-md", text);
+          if (name === "cut") deleteSelected();
+        },
+        { signal },
+      );
   }
 
   return {

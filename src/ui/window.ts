@@ -56,6 +56,7 @@ export class WindowList<T extends Item = Item> {
   sizes: number[];
   heights: Heights;
   frame = 0;
+  private listeners = new AbortController();
   constructor(scroll: Window | HTMLElement = window) {
     this.scroll = scroll;
     this.observer = new ResizeObserver((entries) => {
@@ -82,10 +83,19 @@ export class WindowList<T extends Item = Item> {
           this.draw();
         });
     };
-    scroll.addEventListener("scroll", schedule);
-    window.addEventListener("resize", schedule);
+    const { signal } = this.listeners;
+    scroll.addEventListener("scroll", schedule, { signal });
+    window.addEventListener("resize", schedule, { signal });
   }
-  reset(container: HTMLElement, items: T[], make: Renderer<T>) {
+  dispose() {
+    this.listeners.abort();
+    if (this.frame) cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.clearRows();
+    this.cache.clear();
+    this.items = [];
+  }
+  private clearRows() {
     this.observer.disconnect();
     for (const [i, row] of this.mounted) {
       this.disposers.get(i)?.();
@@ -93,6 +103,9 @@ export class WindowList<T extends Item = Item> {
     }
     this.disposers.clear();
     this.mounted.clear();
+  }
+  reset(container: HTMLElement, items: T[], make: Renderer<T>) {
+    this.clearRows();
     this.container = container;
     this.items = items;
     this.make = make;
@@ -101,7 +114,7 @@ export class WindowList<T extends Item = Item> {
     this.draw();
   }
   draw() {
-    if (!this.container?.isConnected) return;
+    if (this.listeners.signal.aborted || !this.container?.isConnected) return;
     const scroller = this.scroll instanceof HTMLElement ? this.scroll : null;
     this.container.style.height = this.heights.top(this.items.length) + "px";
     const offset =

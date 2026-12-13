@@ -179,6 +179,7 @@ export async function openStore() {
     await finished(tx);
   }
   return {
+    close: () => db.close(),
     queue,
     mark,
     revision: () => revision,

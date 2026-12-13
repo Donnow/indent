@@ -3,7 +3,7 @@ import { Outline, migrate, validate } from "../shared/domain/model.ts";
 import { openStore } from "./infrastructure/indexedDb.js";
 import { legacy } from "./legacy.js";
 import { createViews } from "./views.tsx";
-import { dialog, el } from "./ui/dom.js";
+import { el } from "./ui/dom.js";
 import { PREF_KEY, createAppState } from "./state.ts";
 import { createOperations } from "./features/outline/operations.ts";
 import { createBlocks } from "./features/editor/blocks.ts";
@@ -31,65 +31,105 @@ const blocks = createBlocks(app, ops);
 const ed = createEditor(app, ops, blocks);
 const dialogs = createDialogs(app, ops, blocks);
 
-const { go, render, header } = createViews(app, ops, ed, dialogs);
+const {
+  go,
+  render,
+  header,
+  dispose: disposeViews,
+} = createViews(app, ops, ed, dialogs);
 
-ops.bindSelectionEvents();
+const lifetime = new AbortController();
+const { signal } = lifetime;
+ops.bindSelectionEvents(signal);
 
-window.addEventListener("beforeunload", (e) => {
-  if (app.failure || app.pending) {
-    e.preventDefault();
-    e.returnValue = true;
-  }
+function stopEditor() {
+  lifetime.abort();
+  app.sync?.dispose();
+  app.dispose();
+  disposeViews();
+}
+// Pages in the back-forward cache will resume with the same editor.
+window.addEventListener("pagehide", (event) => {
+  if (event.persisted) return;
+  stopEditor();
+  app.db?.close();
 });
-document.addEventListener("compositionstart", app.startComposition, true);
-document.addEventListener("compositionend", () => (app.ime = false), true);
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    clearTimeout(app.backupTimer);
-    app.backupTimer = null;
-  } else if (app.dirty) app.scheduleBackup();
-});
-document.addEventListener("pointerdown", (e) => {
-  if (!(e.target instanceof Node)) return;
-  if (!app.pop.contains(e.target)) app.pop.hidden = true;
-  if (
-    innerWidth <= 780 &&
-    e.target instanceof Element &&
-    e.target.closest("main")
-  )
-    app.side.classList.add("off");
-});
-document.addEventListener("keydown", (e) => {
-  if (e.isComposing || e.keyCode === 229 || $("dialog") || !app.model) return;
-  if (e.key === "Escape") {
-    app.pop.hidden = true;
-    if (app.searching) {
-      app.searching = false;
-      app.q = "";
-      render();
-    }
-  }
-  if (e.ctrlKey || e.metaKey) {
-    const k = e.key.toLowerCase();
-    if (["f", "k"].includes(k)) {
+
+window.addEventListener(
+  "beforeunload",
+  (e) => {
+    if (app.failure || app.pending) {
       e.preventDefault();
-      app.searching = true;
-      header();
-      const searchInput = $("#search");
-      if (searchInput instanceof HTMLInputElement) searchInput.select();
+      e.returnValue = true;
     }
+  },
+  { signal },
+);
+document.addEventListener("compositionstart", app.startComposition, {
+  capture: true,
+  signal,
+});
+document.addEventListener("compositionend", () => (app.ime = false), {
+  capture: true,
+  signal,
+});
+document.addEventListener(
+  "visibilitychange",
+  () => {
+    app.setVisibility(document.hidden);
+  },
+  { signal },
+);
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!(e.target instanceof Node)) return;
+    if (!app.pop.contains(e.target)) app.pop.hidden = true;
     if (
-      (k === "z" || k === "y") &&
-      !(e.target instanceof Element && e.target.matches("input"))
-    ) {
-      e.preventDefault();
-      app.restore(k === "y" || e.shiftKey);
+      innerWidth <= 780 &&
+      e.target instanceof Element &&
+      e.target.closest("main")
+    )
+      app.side.classList.add("off");
+  },
+  { signal },
+);
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.isComposing || e.keyCode === 229 || $("dialog") || !app.model) return;
+    if (e.key === "Escape") {
+      app.pop.hidden = true;
+      if (app.searching) {
+        app.searching = false;
+        app.q = "";
+        render();
+      }
     }
-  }
-});
+    if (e.ctrlKey || e.metaKey) {
+      const k = e.key.toLowerCase();
+      if (["f", "k"].includes(k)) {
+        e.preventDefault();
+        app.searching = true;
+        header();
+        const searchInput = $("#search");
+        if (searchInput instanceof HTMLInputElement) searchInput.select();
+      }
+      if (
+        (k === "z" || k === "y") &&
+        !(e.target instanceof Element && e.target.matches("input"))
+      ) {
+        e.preventDefault();
+        app.restore(k === "y" || e.shiftKey);
+      }
+    }
+  },
+  { signal },
+);
 
 async function boot() {
   app.db = await openStore();
+  if (signal.aborted) return app.db.close();
   let rows = await app.db.load(),
     state;
   if (!rows) {
@@ -106,6 +146,7 @@ async function boot() {
       /* Ignore malformed view preferences. */
     }
   }
+  if (signal.aborted) return;
   app.openDocument(new Outline(rows));
   app.current = state?.current || "home";
   app.show = state?.show ?? true;
@@ -119,11 +160,11 @@ async function boot() {
     apply: app.applySync,
     notify: app.message,
     onStatus: app.indicators.setSync,
-    dialog,
-    el,
+    confirmAction: (message: string) => window.confirm(message),
     exportJSON: app.exportJSON,
     ready: () => !app.pending && !app.failure && !app.ime,
   });
+  if (signal.aborted) return app.sync.dispose();
   render();
   const keys = await app.db.backupKeys();
   if (!keys.length) await app.checkpoint();
@@ -131,6 +172,8 @@ async function boot() {
 }
 
 boot().catch(async (err) => {
+  if (signal.aborted) return;
+  stopEditor();
   app.page.replaceChildren();
   el(app.page, "h2", "", "大纲加载失败，已停止写入");
   el(app.page, "p", "", err.message);

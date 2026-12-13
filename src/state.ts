@@ -24,6 +24,7 @@ export const PREF_KEY = "wf-outline-view-v2";
 
 export function createAppState(dom: Elements, navigation: Navigation) {
   let session: EditSession;
+  let disposed = false;
   const indicators = createIndicators();
   const app = {
     ...dom,
@@ -125,12 +126,27 @@ export function createAppState(dom: Elements, navigation: Navigation) {
       clearTimeout(app.timer);
       app.timer = setTimeout(() => (app.toast.hidden = true), 4500);
     },
+    dispose() {
+      disposed = true;
+      clearTimeout(app.timer);
+      clearTimeout(app.backupTimer);
+      app.list.dispose();
+      app.navList.dispose();
+    },
     scheduleBackup() {
+      if (disposed) return;
       app.dirty = true;
       if (!app.backupTimer && !document.hidden)
         app.backupTimer = setTimeout(app.checkpoint, 300000);
     },
+    setVisibility(hidden: boolean) {
+      if (hidden) {
+        clearTimeout(app.backupTimer);
+        app.backupTimer = null;
+      } else if (app.dirty) app.scheduleBackup();
+    },
     async checkpoint() {
+      if (disposed) return;
       clearTimeout(app.backupTimer);
       app.backupTimer = null;
       if (app.failure) return;

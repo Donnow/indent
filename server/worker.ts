@@ -2,16 +2,17 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { safeEqual } from "./auth.ts";
 import {
-  head,
-  page,
-  snapshot,
-  persist,
   Conflict,
+  syncRepository,
   type Database,
   type Entry,
 } from "./sync/repository.ts";
-import { validate } from "../shared/domain/model.ts";
-
+import {
+  executeSync,
+  InvalidBatch,
+  WorkspaceChanged,
+  CursorAhead,
+} from "./sync/service.ts";
 type Bindings = {
   DB: Database;
   SYNC_TOKEN: string;
@@ -56,47 +57,16 @@ worker.post("/api/sync", async (c) => {
     await c.req.json<unknown>().catch((): null => null),
   );
   if (!result.success) return c.json({ error: "请求格式无效" }, 400);
-  const body = result.data,
-    db = c.env.DB,
-    state = await head(db);
-  if (body.action === "head") return c.json(state);
-  if (body.id !== state.id)
-    return c.json({ error: "同步库已更换，请重新连接" }, 412);
-  if (body.action === "receipt" || body.action === "push") {
-    const receipt = await db
-      .prepare("SELECT rev FROM commits WHERE op=?")
-      .bind(body.op)
-      .first();
-    if (receipt || body.action === "receipt")
-      return c.json({ ack: receipt?.rev ?? null });
-  }
-  if (body.cursor > state.rev)
-    return c.json({ error: "远端版本回退，已停止同步" }, 412);
-  if (body.action === "pull") {
-    if (body.rev != null && body.rev !== state.rev) throw new Conflict();
-    const data = await page(db, body.cursor, body.offset);
-    if ((await head(db)).rev !== state.rev) throw new Conflict();
-    return c.json({ ...state, ...data });
-  }
-  if (body.cursor !== state.rev) throw new Conflict();
-  const rows = new Map(await snapshot(db, state)),
-    seen = new Set<string>();
-  for (const entry of body.entries) {
-    if (!validEntry(entry) || seen.has(entry[0]))
+  const body = result.data;
+  const repository = syncRepository(c.env.DB);
+  if (body.action === "push") {
+    if (!body.entries.every(validEntry))
       return c.json({ error: "节点编号异常" }, 422);
-    const [key, x] = entry;
-    seen.add(key);
-    if (x === null) rows.delete(key);
-    else rows.set(key, x);
+    return c.json(
+      await executeSync(repository, { ...body, entries: body.entries }),
+    );
   }
-  try {
-    validate([...rows.values()]);
-  } catch {
-    return c.json({ error: "拒绝无效树结构" }, 422);
-  }
-  return c.json({
-    ack: await persist(db, state, body.entries as Entry[], body.op, rows),
-  });
+  return c.json(await executeSync(repository, body));
 });
 function validEntry(value: unknown): value is Entry {
   if (!Array.isArray(value) || value.length !== 2) return false;
@@ -109,6 +79,9 @@ function validEntry(value: unknown): value is Entry {
   );
 }
 worker.onError((err, c) => {
+  if (err instanceof InvalidBatch) return c.json({ error: err.message }, 422);
+  if (err instanceof WorkspaceChanged || err instanceof CursorAhead)
+    return c.json({ error: err.message }, 412);
   if (err instanceof Conflict) return c.json({ error: "同步版本变化" }, 409);
   console.error("sync failed", err.name);
   return c.json({ error: "同步服务异常" }, 500);

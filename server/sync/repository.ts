@@ -82,58 +82,75 @@ function statements(db: Database, entries: Entry[], rev: number, op: string) {
   return out;
 }
 
-export async function page(db: Database, since: number, offset: number) {
-  // Bound responses by both bytes and count.
-  const { results } = await db
-    .prepare(
-      "SELECT id,part,data FROM nodes WHERE rev>? ORDER BY rev,id,part LIMIT 1000 OFFSET ?",
-    )
-    .bind(since, offset)
-    .all();
-  let n = 0,
-    bytes = 0;
-  for (const record of results) {
-    if (typeof record.data !== "string") throw Error("无效数据分片");
-    bytes += record.data.length;
-    n++;
-    if (bytes > 500000) break;
+const snapshots = new WeakMap<
+  Database,
+  Revision & { rows: Map<string, unknown> }
+>();
+export function syncRepository(db: Database) {
+  async function receipt(operationId: string) {
+    const row = await db
+      .prepare("SELECT rev FROM commits WHERE op=?")
+      .bind(operationId)
+      .first();
+    if (!row) return null;
+    if (typeof row.rev !== "number") throw Error("无效回执");
+    return row.rev;
   }
-  return {
-    parts: results.slice(0, n),
-    next: n === 1000 || n < results.length ? offset + n : null,
-  };
-}
-let cache: Revision & { rows: Map<string, unknown> };
-export async function snapshot(db: Database, state: Revision) {
-  if (cache?.id === state.id && cache.rev === state.rev) return cache.rows;
-  let offset = 0;
-  const chunks = [];
-  do {
-    const p = await page(db, 0, offset);
-    chunks.push(...p.parts);
-    offset = p.next;
-  } while (offset !== null);
-  if ((await head(db)).rev !== state.rev) throw new Conflict();
-  const rows = assemble(chunks);
-  for (const [id, x] of rows) if (x === null) rows.delete(id);
-  cache = { ...state, rows };
-  return rows;
-}
-
-export async function persist(
-  db: Database,
-  state: Revision,
-  entries: Entry[],
-  op: string,
-  rows: Map<string, unknown>,
-) {
-  const ack = state.rev + 1;
-  try {
-    await db.batch(statements(db, entries, ack, op));
-  } catch (error) {
+  async function page(since: number, offset: number) {
+    // Bound responses by both bytes and count.
+    const { results } = await db
+      .prepare(
+        "SELECT id,part,data FROM nodes WHERE rev>? ORDER BY rev,id,part LIMIT 1000 OFFSET ?",
+      )
+      .bind(since, offset)
+      .all();
+    let n = 0,
+      bytes = 0;
+    for (const record of results) {
+      if (typeof record.data !== "string") throw Error("无效数据分片");
+      bytes += record.data.length;
+      n++;
+      if (bytes > 500000) break;
+    }
+    return {
+      parts: results.slice(0, n),
+      next: n === 1000 || n < results.length ? offset + n : null,
+    };
+  }
+  async function snapshot(state: Revision) {
+    const cache = snapshots.get(db);
+    if (cache?.id === state.id && cache.rev === state.rev) return cache.rows;
+    let offset = 0;
+    const chunks = [];
+    do {
+      const p = await page(0, offset);
+      chunks.push(...p.parts);
+      offset = p.next;
+    } while (offset !== null);
     if ((await head(db)).rev !== state.rev) throw new Conflict();
-    throw error;
+    const rows = assemble(chunks);
+    for (const [id, x] of rows) if (x === null) rows.delete(id);
+    snapshots.set(db, { ...state, rows });
+    return rows;
   }
-  cache = { id: state.id, rev: ack, rows };
-  return ack;
+
+  async function commit(
+    state: Revision,
+    entries: Entry[],
+    op: string,
+    rows: Map<string, unknown>,
+  ) {
+    const ack = state.rev + 1;
+    try {
+      await db.batch(statements(db, entries, ack, op));
+    } catch (error) {
+      if ((await head(db)).rev !== state.rev) throw new Conflict();
+      throw error;
+    }
+    snapshots.set(db, { id: state.id, rev: ack, rows });
+    return ack;
+  }
+
+  return { head: () => head(db), receipt, page, snapshot, commit };
 }
+export type SyncRepository = ReturnType<typeof syncRepository>;

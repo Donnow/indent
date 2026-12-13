@@ -3,7 +3,7 @@ export type AppState = ReturnType<
 >;
 
 // UI modules can issue edits through change(). Persistence and model mutation
-// stay in state.ts. Only the history dialog needs database reads.
+// stay in the document session. Only the history dialog needs database reads.
 type Editing = Pick<
   AppState,
   "change" | "current" | "get" | "message" | "q" | "render"
@@ -23,8 +23,9 @@ export type EditorState = Editing &
   >;
 export type OperationState = Editing &
   Selection &
-  OutlineReader &
-  Pick<AppState, "focusNode" | "go" | "here" | "parent">;
+  OutlineReader & {
+    session: Pick<AppState["session"], "deleteSubtrees">;
+  } & Pick<AppState, "focusNode" | "go" | "here" | "parent">;
 export type DialogState = Editing &
   OutlineReader &
   Pick<

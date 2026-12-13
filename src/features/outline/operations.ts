@@ -86,17 +86,11 @@ export function createOperations(app: OperationState) {
     app.focusNode(x);
   }
 
-  function remove(x: OutlineNode) {
-    removeNodes([x.id]);
-  }
-
   function removeNodes(ids: string[], selectionStart?: number) {
-    let parentId: string | undefined;
+    const result = app.session.deleteSubtrees(ids);
+    if (!result) return;
+    const { parentId } = result;
     const batch = selectionStart !== undefined;
-    app.change(batch ? "批量删除" : "删除", (tx) => {
-      parentId = tx.removeSubtrees(ids);
-    });
-    if (!parentId) return;
     if (!app.get(app.current)) app.current = parentId;
     app.render();
     if (batch)
@@ -136,7 +130,7 @@ export function createOperations(app: OperationState) {
       i = p.c.indexOf(x.id),
       prev = app.get(p.c[i - 1]);
     if (!x.t && !x.c.length && !x.note) {
-      remove(x);
+      removeNodes([x.id]);
       app.focusNode(prev || p);
       return;
     }
@@ -343,7 +337,7 @@ export function createOperations(app: OperationState) {
     fold,
     openNote,
     add,
-    remove,
+    removeNodes,
     move,
     indent,
     merge,

@@ -3,8 +3,8 @@ import type { Outline } from "../shared/domain/model.ts";
 import type { openStore } from "./infrastructure/indexedDb.js";
 import type { syncController } from "./features/sync/controller.js";
 import { createIndicators } from "./signals.ts";
-import { createHistory } from "./document/history.ts";
-import { createSyncWriter } from "./document/applyRemote.ts";
+import { createEditSession, type EditSession } from "./document/editSession.ts";
+import type { Reset, Previous } from "./document/applyRemote.ts";
 import { validate } from "../shared/domain/model.ts";
 import { WindowList } from "./ui/window.ts";
 import { download, el } from "./ui/dom.js";
@@ -23,13 +23,45 @@ interface Navigation {
 export const PREF_KEY = "wf-outline-view-v2";
 
 export function createAppState(dom: Elements, navigation: Navigation) {
-  const writer = createSyncWriter();
-  const history = createHistory();
+  let session: EditSession;
+  const indicators = createIndicators();
   const app = {
     ...dom,
     ...navigation,
-    indicators: createIndicators(),
-    model: null as Outline,
+    indicators,
+    get model() {
+      return session?.model;
+    },
+    get session() {
+      return session;
+    },
+    openDocument(model: Outline) {
+      session = createEditSession(model, app.db, {
+        bookmark() {
+          const active = document.activeElement;
+          return {
+            current: app.current,
+            focus:
+              active instanceof HTMLElement ? active.dataset.node : undefined,
+            field:
+              active instanceof HTMLElement ? active.dataset.field : undefined,
+            pos:
+              active instanceof HTMLTextAreaElement ||
+              active instanceof HTMLInputElement
+                ? active.selectionStart
+                : undefined,
+          };
+        },
+        status(state) {
+          app.indicators.setSaving(state);
+        },
+        committed(source) {
+          app.scheduleBackup();
+          if (source === "local") app.sync?.dirty();
+        },
+        failed: app.message,
+      });
+    },
     db: null as Awaited<ReturnType<typeof openStore>>,
     sync: null as Awaited<ReturnType<typeof syncController>>,
     current: "home",
@@ -45,12 +77,18 @@ export function createAppState(dom: Elements, navigation: Navigation) {
     timer: null as ReturnType<typeof setTimeout>,
     list: new WindowList(),
     navList: new WindowList(dom.side),
-    endGroup: history.endGroup,
+    get endGroup() {
+      return session.endGroup;
+    },
     positions: new Map<string, number>(),
     selection: null as { a: number; b: number } | null,
     drag: null as number | null,
-    pending: 0,
-    failure: "",
+    get pending() {
+      return indicators.saving().pending;
+    },
+    get failure() {
+      return indicators.saving().failure;
+    },
     backupTimer: null as ReturnType<typeof setTimeout>,
     ime: false,
     dirty: false,
@@ -79,9 +117,6 @@ export function createAppState(dom: Elements, navigation: Navigation) {
       } catch {
         app.message("浏览偏好保存失败");
       }
-    },
-    status() {
-      app.indicators.setSaving({ pending: app.pending, failure: app.failure });
     },
     message(s: string, withUndo = false) {
       app.toast.hidden = false;
@@ -113,57 +148,15 @@ export function createAppState(dom: Elements, navigation: Navigation) {
     },
     startComposition() {
       app.ime = true;
-      writer.interrupt();
+      session?.interrupt();
     },
-    persist(changes: NodeChange[], label: string) {
-      writer.interrupt();
-      if (app.failure) return;
-      app.pending++;
-      app.status();
-      app.db
-        .commit(changes, label)
-        .then(() => {
-          app.scheduleBackup();
-          app.sync?.dirty();
-        })
-        .catch((err) => {
-          if (!app.failure) {
-            app.failure = err.message;
-            app.message("未保存：" + app.failure + "。请立即导出备份");
-          }
-        })
-        .finally(() => {
-          app.pending--;
-          app.status();
-        });
-    },
-    change(label: string, fn: Parameters<Outline["change"]>[0], group = "") {
-      const changes = app.model.change(fn);
-      if (!changes.length) return;
-      const active =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
-      history.record({
-        label,
-        changes,
-        group,
-        current: app.current,
-        focus: active?.dataset.node,
-        field: active?.dataset.field,
-        pos:
-          active instanceof HTMLTextAreaElement ||
-          active instanceof HTMLInputElement
-            ? active.selectionStart
-            : null,
-      });
-      app.persist(changes, label);
+    get change() {
+      return session.edit;
     },
     restore(reverse = false) {
-      const result = history.restore(app.model, reverse);
+      const result = session.restore(reverse);
       if (!result) return;
       const { item, changes } = result;
-      app.persist(changes, (reverse ? "重做" : "撤销") + item.label);
       app.current = app.get(item.current)?.id || "home";
       app.render();
       app.focusNode(
@@ -192,49 +185,24 @@ export function createAppState(dom: Elements, navigation: Navigation) {
       });
       app.go(app.get("home"));
     },
-    async applySync(
-      changes: NodeChange[],
-      reset: Parameters<typeof writer.commit>[2],
-      previous?: Parameters<typeof writer.commit>[3],
-    ) {
-      app.pending++;
-      app.status();
-      try {
-        await writer.commit(app.db, changes, reset, previous);
-        if (changes.length) {
-          const e = document.activeElement;
-          const active = e instanceof HTMLElement ? e : null;
-          const textEl =
-            e instanceof HTMLTextAreaElement || e instanceof HTMLInputElement
-              ? e
-              : null;
-          const focus = active?.dataset.node,
-            field = active?.dataset.field,
-            start = textEl?.selectionStart ?? null,
-            end = textEl?.selectionEnd ?? null;
-          app.model.apply(changes, 2);
-          // Undo frames reference the previous branch and cannot be replayed over a remote edit.
-          history.clear();
-          app.render();
-          if (focus) {
-            const next = app.focusNode(
-              app.get(focus),
-              field,
-              start ?? Infinity,
-            );
-            if (next && start != null && end != null)
-              next.setSelectionRange(start, end);
-          }
-        }
-        app.scheduleBackup();
-      } catch (err) {
-        if (err.retry) throw err;
-        app.failure = err.message;
-        app.message("同步写入失败，请导出本地备份");
-        throw err;
-      } finally {
-        app.pending--;
-        app.status();
+    async applySync(changes: NodeChange[], reset: Reset, previous?: Previous) {
+      await session.applyRemote(changes, reset, previous);
+      if (!changes.length) return;
+      const e = document.activeElement;
+      const active = e instanceof HTMLElement ? e : null;
+      const textEl =
+        e instanceof HTMLTextAreaElement || e instanceof HTMLInputElement
+          ? e
+          : null;
+      const focus = active?.dataset.node,
+        field = active?.dataset.field,
+        start = textEl?.selectionStart ?? null,
+        end = textEl?.selectionEnd ?? null;
+      app.render();
+      if (focus) {
+        const next = app.focusNode(app.get(focus), field, start ?? Infinity);
+        if (next && start != null && end != null)
+          next.setSelectionRange(start, end);
       }
     },
   };

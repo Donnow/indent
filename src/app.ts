@@ -106,7 +106,7 @@ async function boot() {
       /* Ignore malformed view preferences. */
     }
   }
-  app.model = new Outline(rows);
+  app.openDocument(new Outline(rows));
   app.current = state?.current || "home";
   app.show = state?.show ?? true;
   app.md = state?.md ?? true;

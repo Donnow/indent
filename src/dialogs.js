@@ -172,7 +172,7 @@ export function createDialogs(app, ops, blocks) {
     if (x.p)
       opts.push(
         ["copy", "创建副本", () => ops.duplicate(x)],
-        ["trash", "删除", () => ops.remove(x)],
+        ["trash", "删除", () => ops.removeNodes([x.id])],
       );
     if (x.kind) {
       const idx = opts.findIndex((o) => o[1] === "代码块 / 普通文本");

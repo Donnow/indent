@@ -1,8 +1,8 @@
-import type { OperationState } from "../types/ui.d.ts";
-import type { Transaction } from "../shared/model.ts";
-import { make } from "../shared/model.ts";
-import { markdown } from "./markdown.js";
-import type { OutlineNode } from "../types/outline.d.ts";
+import type { OperationState } from "../../../types/ui.d.ts";
+import type { Transaction } from "../../../shared/domain/model.ts";
+import { make } from "../../../shared/domain/model.ts";
+import { markdown } from "../../markdown.js";
+import type { OutlineNode } from "../../../types/outline.d.ts";
 
 export function createOperations(app: OperationState) {
   function edit(x: OutlineNode, props: Partial<OutlineNode>) {

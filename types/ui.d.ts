@@ -71,11 +71,15 @@ export type ViewState = Selection &
     sync: Pick<AppState["sync"], "panel" | "status">;
   };
 
-export type Editor = ReturnType<typeof import("../src/editor.ts").createEditor>;
-export type Operations = ReturnType<
-  typeof import("../src/operations.ts").createOperations
+export type Editor = ReturnType<
+  typeof import("../src/features/editor/editor.ts").createEditor
 >;
-export type Blocks = ReturnType<typeof import("../src/blocks.ts").createBlocks>;
+export type Operations = ReturnType<
+  typeof import("../src/features/outline/operations.ts").createOperations
+>;
+export type Blocks = ReturnType<
+  typeof import("../src/features/editor/blocks.ts").createBlocks
+>;
 export type Dialogs = ReturnType<
   typeof import("../src/dialogs.js").createDialogs
 >;

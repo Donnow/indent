@@ -1,13 +1,13 @@
-import { syncController } from "./sync.js";
-import { Outline, migrate, validate } from "../shared/model.ts";
-import { openStore } from "./storage.js";
+import { syncController } from "./features/sync/controller.js";
+import { Outline, migrate, validate } from "../shared/domain/model.ts";
+import { openStore } from "./infrastructure/indexedDb.js";
 import { legacy } from "./legacy.js";
 import { createViews } from "./views.tsx";
-import { dialog, el } from "./dom.js";
+import { dialog, el } from "./ui/dom.js";
 import { PREF_KEY, createAppState } from "./state.ts";
-import { createOperations } from "./operations.ts";
-import { createBlocks } from "./blocks.ts";
-import { createEditor } from "./editor.ts";
+import { createOperations } from "./features/outline/operations.ts";
+import { createBlocks } from "./features/editor/blocks.ts";
+import { createEditor } from "./features/editor/editor.ts";
 import { createDialogs } from "./dialogs.js";
 
 const $ = (s: string) => document.querySelector<HTMLElement>(s);

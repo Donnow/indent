@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { api } from "./worker.ts";
-import { head } from "./repository.ts";
+import { head } from "./sync/repository.ts";
 import { safeEqual } from "./auth.ts";
 export function sqlite(file = ":memory:") {
   const db = new DatabaseSync(file);

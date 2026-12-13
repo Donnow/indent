@@ -1,11 +1,11 @@
 import { render as mount } from "solid-js/web";
 import type { OutlineNode } from "../types/outline.d.ts";
 import type { ViewState, Operations, Editor, Dialogs } from "../types/ui.d.ts";
-import { el, btn } from "./dom.js";
-import { mountRow } from "./ui.tsx";
-import { createHeader } from "./header.tsx";
-import { createSidebar } from "./sidebar.tsx";
-import { Row } from "./row.tsx";
+import { el, btn } from "./ui/dom.js";
+import { mountRow } from "./ui/components.tsx";
+import { createHeader } from "./ui/Header.tsx";
+import { createSidebar } from "./features/sidebar/Sidebar.tsx";
+import { Row } from "./features/outline/OutlineRow.tsx";
 export function createViews(
   app: ViewState,
   ops: Operations,

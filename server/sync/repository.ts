@@ -1,4 +1,4 @@
-import { assemble } from "../shared/wire.js";
+import { assemble } from "../../shared/protocol/wire.js";
 export interface Revision {
   id: string;
   rev: number;

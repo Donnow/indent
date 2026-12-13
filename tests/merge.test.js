@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { mergeNode, reconcile } from "../shared/merge.js";
-import { grid } from "../shared/table-data.js";
+import { mergeNode, reconcile } from "../shared/domain/merge.js";
+import { grid } from "../shared/domain/table-data.js";
 const b = { id: "home", p: null, c: [], t: "学习 Go" };
 test("合并首尾不同编辑，拒绝同位置重写", () => {
   const m = mergeNode(

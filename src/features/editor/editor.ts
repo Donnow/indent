@@ -1,11 +1,11 @@
-import type { EditorState, Operations, Blocks } from "../types/ui.d.ts";
-import { fillGrid, fromTSV, grid } from "../shared/table-data.js";
-import { formula } from "./formula.js";
-import { highlight } from "./highlight.js";
+import type { EditorState, Operations, Blocks } from "../../../types/ui.d.ts";
+import { fillGrid, fromTSV, grid } from "../../../shared/domain/table-data.js";
+import { formula } from "../../formula.js";
+import { highlight } from "../../highlight.js";
 import { createKeyHandler } from "./keyboard.ts";
-import { esc, inline, parse } from "./markdown.js";
-import { el, resize } from "./dom.js";
-import type { OutlineNode } from "../types/outline.d.ts";
+import { esc, inline, parse } from "../../markdown.js";
+import { el, resize } from "../../ui/dom.js";
+import type { OutlineNode } from "../../../types/outline.d.ts";
 
 export function createEditor(
   app: EditorState,

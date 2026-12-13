@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { Outline } from "../shared/model.ts";
-import { createHistory } from "../src/history.ts";
+import { Outline } from "../shared/domain/model.ts";
+import { createHistory } from "../src/document/history.ts";
 
 function fixture() {
   let time = 0;

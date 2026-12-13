@@ -71,7 +71,7 @@ tests/                           领域、用例、浏览器和 Worker 验收
 
 ### 客户端示例：删除子树
 
-当前入口是 [operations.ts 的 remove](../src/operations.ts)，它同时负责改树、切页、重绘和提示。拆分后，快捷键、按钮和菜单调用同一个 `deleteSubtree`。以下为目标接口示意。
+当前入口是 [operations.ts 的 remove](../src/features/outline/operations.ts)，它同时负责改树、切页、重绘和提示。拆分后，快捷键、按钮和菜单调用同一个 `deleteSubtree`。以下为目标接口示意。
 
 ```ts
 export function deleteSubtree(session: EditSession, nodeId: NodeId) {
@@ -124,7 +124,7 @@ export function deleteSubtree(session: EditSession, nodeId: NodeId) {
 
 - 节点、修订号、反向历史和待发队列在同一个 IndexedDB 事务中修改。旧标签页不得覆盖新版本。保存成功与同步成功分别显示。
 - 连续输入可以合并撤销记录，不能更改已交给存储的数组或节点。撤销和重做也经过持久化。失焦、开始组字或切换节点时结束当前输入组。
-- 同步落盘期间发生输入或开始组字时，沿用 [sync-write.ts](../src/sync-write.ts) 的顺序恢复原基线，再重新比对。禁止以整页刷新或覆盖本地状态解决竞争。
+- 同步落盘期间发生输入或开始组字时，沿用 [sync-write.ts](../src/document/applyRemote.ts) 的顺序恢复原基线，再重新比对。禁止以整页刷新或覆盖本地状态解决竞争。
 - 导入替换、冲突选择和恢复需保留确认与备份。表格源码窗口失效时保留草稿。同步默认关闭，不能因打开页面或运行测试上传真实数据。
 
 ## 5. 可读性与性能
@@ -140,10 +140,10 @@ export function deleteSubtree(session: EditSession, nodeId: NodeId) {
 
 | 顺序 | 现有位置 | 一次改动的范围 | 验收重点 |
 | --- | --- | --- | --- |
-| 1 | [operations.ts](../src/operations.ts)、[state.ts](../src/state.ts) | 先提取删除子树用例，复用现有提交路径 | 根节点、隐藏后代、多选、一次撤销、保存失败 |
-| 2 | [state.ts](../src/state.ts)、[history.ts](../src/history.ts) | 提取编辑会话，分开界面焦点与文档事务 | 连续输入、撤销、离线队列、同步期间组字 |
-| 3 | [worker.ts](../server/worker.ts)、[repository.ts](../server/repository.ts) | 提取 push 和 pull，将回执 SQL 收入 Repository | 重发、并发版本竞争、分页一致性、真实 Worker 构建产物 |
-| 4 | [sync.js](../src/sync.js)、[dialogs.js](../src/dialogs.js) | 分离同步面板、调度和网络调用 | 断网重开、后台暂停、冲突选择、草稿保护 |
+| 1 | [operations.ts](../src/features/outline/operations.ts)、[state.ts](../src/state.ts) | 先提取删除子树用例，复用现有提交路径 | 根节点、隐藏后代、多选、一次撤销、保存失败 |
+| 2 | [state.ts](../src/state.ts)、[history.ts](../src/document/history.ts) | 提取编辑会话，分开界面焦点与文档事务 | 连续输入、撤销、离线队列、同步期间组字 |
+| 3 | [worker.ts](../server/worker.ts)、[repository.ts](../server/sync/repository.ts) | 提取 push 和 pull，将回执 SQL 收入 Repository | 重发、并发版本竞争、分页一致性、真实 Worker 构建产物 |
+| 4 | [sync.js](../src/features/sync/controller.js)、[dialogs.js](../src/dialogs.js) | 分离同步面板、调度和网络调用 | 断网重开、后台暂停、冲突选择、草稿保护 |
 
 每次只迁移一个可验证的行为。新旧入口共存时让旧入口委托到唯一实现。调用方迁完再删除旧入口。目录移动、协议升级和交互改版分开提交。迁移完成后更新[现状文档](architecture.md)。
 

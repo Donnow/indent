@@ -9,8 +9,8 @@ import {
   Conflict,
   type Database,
   type Entry,
-} from "./repository.ts";
-import { validate } from "../shared/model.ts";
+} from "./sync/repository.ts";
+import { validate } from "../shared/domain/model.ts";
 
 type Bindings = {
   DB: Database;

@@ -208,7 +208,7 @@ try {
   await p.goto(url);
   await p.waitForSelector(".row");
   await p.evaluate(async () => {
-    const { openStore } = await import("/src/storage.js");
+    const { openStore } = await import("/src/infrastructure/indexedDb.js");
     const db = await openStore();
     await db.load();
     await db.backup();

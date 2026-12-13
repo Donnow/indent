@@ -8,24 +8,24 @@
 
 | 需求 | 主要模块 | 验证位置 |
 | --- | --- | --- |
-| 节点字段、树操作、索引 | shared/model.ts、types/outline.d.ts | tests/model.test.js |
-| 表格格式与三方合并 | shared/table-data.js、shared/merge.js | tests/blocks.test.js、tests/merge.test.js |
-| 同步分段和服务端接口 | shared/wire.js、server/worker.ts、server/repository.ts | tests/server.test.js、tests/worker.js |
-| 本地事务、备份、待发队列 | src/storage.js | tests/browser.js、tests/devices.js |
-| 编辑提交和撤销分组 | src/state.ts、src/history.ts | tests/history.test.js、tests/browser.js |
-| 同步调度与写入竞争 | src/sync.js、src/sync-write.ts | tests/sync-write.test.js、tests/devices.js |
-| 导航、侧栏、节点行和虚拟滚动 | src/views.tsx、src/window.ts | tests/browser.js |
-| 文本输入、输入法、快捷键 | src/editor.ts、src/keyboard.ts | tests/browser.js |
-| 节点操作、多选、剪贴板 | src/operations.ts | tests/browser.js |
-| 斜杠命令、内容块和表格交互 | src/blocks.ts、src/grid.js | tests/blocks.js |
-| 菜单、导入导出、历史窗口 | src/dialogs.js、src/dom.js | tests/blocks.js、tests/browser.js |
+| 节点字段、树操作、索引 | shared/domain/model.ts、types/outline.d.ts | tests/model.test.js |
+| 表格格式与三方合并 | shared/domain/table-data.js、shared/domain/merge.js | tests/blocks.test.js、tests/merge.test.js |
+| 同步分段和服务端接口 | shared/protocol/wire.js、server/worker.ts、server/sync/repository.ts | tests/server.test.js、tests/worker.js |
+| 本地事务、备份、待发队列 | src/infrastructure/indexedDb.js | tests/browser.js、tests/devices.js |
+| 编辑提交和撤销分组 | src/state.ts、src/document/history.ts | tests/history.test.js、tests/browser.js |
+| 同步调度与写入竞争 | src/features/sync/controller.js、src/document/applyRemote.ts | tests/sync-write.test.js、tests/devices.js |
+| 导航、侧栏、节点行和虚拟滚动 | src/views.tsx、src/ui/window.ts | tests/browser.js |
+| 文本输入、输入法、快捷键 | src/features/editor/editor.ts、src/features/editor/keyboard.ts | tests/browser.js |
+| 节点操作、多选、剪贴板 | src/features/outline/operations.ts | tests/browser.js |
+| 斜杠命令、内容块和表格交互 | src/features/editor/blocks.ts、src/features/table/grid.js | tests/blocks.js |
+| 菜单、导入导出、历史窗口 | src/dialogs.js、src/ui/dom.js | tests/blocks.js、tests/browser.js |
 
 ## 响应式界面与编辑器
 
-- `src/header.tsx`、`src/sidebar.tsx` 和 `src/row.tsx` 分别负责顶栏、侧栏和大纲行。`src/views.tsx` 组装这些组件并协调导航、搜索和结构变更。
+- `src/ui/Header.tsx`、`src/features/sidebar/Sidebar.tsx` 和 `src/features/outline/OutlineRow.tsx` 分别负责顶栏、侧栏和大纲行。`src/views.tsx` 组装这些组件并协调导航、搜索和结构变更。
 - `src/signals.ts` 提供保存状态、同步状态和标题订阅。树模型仍然使用 Map。输入只通知可见的同节点标题，未挂载节点无需创建 Signal。每个虚拟行创建独立的 Solid 根，移出窗口或重置列表时调用 dispose 释放订阅。
 - 文本框、输入法、表格和弹窗继续使用直接 DOM 操作。Solid 管理行外壳，编辑器管理行内输入元素，避免保存状态变化重建输入框。移动或折叠等结构操作仍重算可见列表。
-- Worker 与本机 SQLite 服务共用 Hono 的同步路由。Zod 校验请求类型和字段，节点批次逐条检查，再由共享模型验证整棵树。SQL、分段、快照及版本比较集中在 `server/repository.ts`。本机通知流由 `server/local.js` 处理。
+- Worker 与本机 SQLite 服务共用 Hono 的同步路由。Zod 校验请求类型和字段，节点批次逐条检查，再由共享模型验证整棵树。SQL、分段、快照及版本比较集中在 `server/sync/repository.ts`。本机通知流由 `server/local.js` 处理。
 
 ## 写入规则
 

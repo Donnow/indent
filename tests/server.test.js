@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { sqlite } from "../server/local.js";
 import { api } from "../server/worker.ts";
-import { assemble } from "../shared/wire.js";
+import { assemble } from "../shared/protocol/wire.js";
 test("鉴权、响应丢失重发、并发 CAS、非法树和分段读写", async () => {
   const db = sqlite(),
     token = "a".repeat(40);

@@ -1,6 +1,6 @@
-import { assemble } from "../shared/wire.js";
-import { reconcile, same } from "../shared/merge.js";
-import { validate } from "../shared/model.ts";
+import { assemble } from "../../../shared/protocol/wire.js";
+import { reconcile, same } from "../../../shared/domain/merge.js";
+import { validate } from "../../../shared/domain/model.ts";
 
 export async function syncController({
   db,

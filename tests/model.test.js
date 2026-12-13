@@ -1,8 +1,8 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { Outline, migrate, validate } from "../shared/model.ts";
+import { Outline, migrate, validate } from "../shared/domain/model.ts";
 import { parse, markdown, inline } from "../src/markdown.js";
-import { Heights } from "../src/window.ts";
+import { Heights } from "../src/ui/window.ts";
 const seed = () =>
   migrate({
     id: "home",

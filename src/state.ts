@@ -1,13 +1,13 @@
 import type { OutlineNode, NodeChange } from "../types/outline.d.ts";
-import type { Outline } from "../shared/model.ts";
-import type { openStore } from "./storage.js";
-import type { syncController } from "./sync.js";
+import type { Outline } from "../shared/domain/model.ts";
+import type { openStore } from "./infrastructure/indexedDb.js";
+import type { syncController } from "./features/sync/controller.js";
 import { createIndicators } from "./signals.ts";
-import { createHistory } from "./history.ts";
-import { createSyncWriter } from "./sync-write.ts";
-import { validate } from "../shared/model.ts";
-import { WindowList } from "./window.ts";
-import { download, el } from "./dom.js";
+import { createHistory } from "./document/history.ts";
+import { createSyncWriter } from "./document/applyRemote.ts";
+import { validate } from "../shared/domain/model.ts";
+import { WindowList } from "./ui/window.ts";
+import { download, el } from "./ui/dom.js";
 
 type Elements = Record<"bar" | "side" | "page" | "pop" | "toast", HTMLElement>;
 interface Navigation {

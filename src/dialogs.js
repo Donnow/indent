@@ -1,11 +1,11 @@
-import { migrate } from "../shared/model.ts";
+import { migrate } from "../shared/domain/model.ts";
 import { markdown, parse } from "./markdown.js";
-import { dialog, download, el, elHtml, popup } from "./dom.js";
+import { dialog, download, el, elHtml, popup } from "./ui/dom.js";
 
 /**
  * @param {import("../types/ui.d.ts").DialogState} app
- * @param {ReturnType<typeof import("./operations.ts").createOperations>} ops
- * @param {ReturnType<typeof import("./blocks.ts").createBlocks>} blocks
+ * @param {ReturnType<typeof import("./features/outline/operations.ts").createOperations>} ops
+ * @param {ReturnType<typeof import("./features/editor/blocks.ts").createBlocks>} blocks
  */
 export function createDialogs(app, ops, blocks) {
   function help() {
@@ -111,7 +111,7 @@ export function createDialogs(app, ops, blocks) {
   }
 
   function menu(x, a, isPage = false) {
-    /** @type {[keyof typeof import("./dom.js").paths, string, () => void][]} */
+    /** @type {[keyof typeof import("./ui/dom.js").paths, string, () => void][]} */
     const opts = [];
     if (!isPage)
       opts.push(

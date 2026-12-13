@@ -1,7 +1,7 @@
-import type { ViewState, Operations, Dialogs } from "../types/ui.d.ts";
-import type { OutlineNode } from "../types/outline.d.ts";
-import { Icon, Tool } from "./ui.tsx";
-import type { Editor } from "../types/ui.d.ts";
+import type { ViewState, Operations, Dialogs } from "../../../types/ui.d.ts";
+import type { OutlineNode } from "../../../types/outline.d.ts";
+import { Icon, Tool } from "../../ui/components.tsx";
+import type { Editor } from "../../../types/ui.d.ts";
 interface RowProps {
   app: ViewState;
   ops: Pick<

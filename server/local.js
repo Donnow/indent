@@ -5,9 +5,9 @@ import { randomBytes } from "node:crypto";
 import { resolve, join } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { api } from "./worker.ts";
+import { syncResponse } from "./sync/route.ts";
 import { head } from "./sync/repository.ts";
-import { safeEqual } from "./auth.ts";
+import { authorized } from "./auth.ts";
 export function sqlite(file = ":memory:") {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
@@ -64,7 +64,7 @@ export function serve(db, token, origin = "http://127.0.0.1:58241") {
       }
       if (
         req.method !== "POST" ||
-        !safeEqual(req.headers.authorization, "Bearer " + token)
+        !authorized(req.headers.authorization, token)
       ) {
         res.writeHead(401);
         res.end();
@@ -90,12 +90,12 @@ export function serve(db, token, origin = "http://127.0.0.1:58241") {
         res.end(JSON.stringify({ error: "请求格式无效" }));
         return;
       }
-      if (!command || typeof command !== "object" || Array.isArray(command)) {
-        res.writeHead(400, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "无效请求" }));
-        return;
-      }
-      if (command.action === "watch") {
+      if (command?.action === "watch") {
+        if (!Number.isSafeInteger(command.cursor) || command.cursor < 0) {
+          res.writeHead(400);
+          res.end();
+          return;
+        }
         res.writeHead(200, {
           "Content-Type": "text/event-stream",
           "Cache-Control": "no-store",
@@ -107,15 +107,8 @@ export function serve(db, token, origin = "http://127.0.0.1:58241") {
           res.write("data: refresh\n\n");
         return;
       }
-      const reply = await api(
-        new Request("http://localhost/api/sync", {
-          method: "POST",
-          headers: { authorization: req.headers.authorization },
-          body,
-        }),
-        db,
-        token,
-      );
+      const reply = await syncResponse(db, command);
+      res.setHeader("Cache-Control", "no-store");
       res.writeHead(reply.status, Object.fromEntries(reply.headers));
       if (reply.ok && command.action === "head") {
         res.end(JSON.stringify({ ...(await reply.json()), live: true }));

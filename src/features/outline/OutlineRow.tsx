@@ -28,8 +28,7 @@ export function Row(props: RowProps) {
     e.currentTarget.style.boxShadow = "";
     const a = app.get(e.dataTransfer.getData("application/x-outline"));
     if (!a || !app.positions.has(a.id)) return;
-    for (let y = x; y; y = app.parent(y)) if (y.id === a.id) return;
-    ops.move(a, x.p, id);
+    ops.move([a.id], x.p, id);
   }
   return (
     <div

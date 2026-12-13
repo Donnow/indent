@@ -66,6 +66,15 @@ try {
   assert.equal(await title.inputValue(), "甲");
   await page.locator('[title="首页"]').click();
   console.log("标题、侧栏与面包屑同步更新，保存期间保持焦点，前进和后退通过");
+  await page.locator(".row").first().hover();
+  await page.locator(".row .dots").first().click();
+  await page.locator("#pop button").filter({ hasText: "删除" }).click();
+  await saved();
+  assert.equal(await rows.count(), 2);
+  await press("Meta+z");
+  await saved();
+  assert.equal(await rows.first().inputValue(), "甲");
+  assert.equal(await rows.count(), 3);
   const taskCount = () => page.locator(".task").count();
   await rows.first().focus();
   await press("Home");
@@ -330,6 +339,27 @@ try {
     assert.ok((await rows.count()) < 100);
     console.log("100k reload passed");
   }
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    );
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
+  });
+  assert.ok((await rows.count()) > 0);
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: false }),
+    );
+    window.dispatchEvent(new Event("resize"));
+  });
+  assert.equal(
+    await page.locator(".virtual .row,aside .nav,header button").count(),
+    0,
+  );
+  assert.deepEqual(errors, []);
+  console.log("恢复缓存页面时保留编辑器，退出时清理虚拟行与界面组件");
 } finally {
   await browser.close();
 }

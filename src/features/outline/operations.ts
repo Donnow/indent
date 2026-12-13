@@ -101,28 +101,22 @@ export function createOperations(app: OperationState) {
     app.message(batch ? "已删除所选节点及其子节点" : "已删除", true);
   }
 
-  function move(x: OutlineNode, p: string, before?: string) {
-    app.change("移动", ({ detach, splice, patch }) => {
-      detach(x.id);
-      splice(
-        p,
-        before ? app.get(p).c.indexOf(before) : app.get(p).c.length,
-        0,
-        [x.id],
-      );
-      patch(x.id, { p });
-      patch(p, { fold: false });
-    });
+  function move(ids: string[], parentId: string, beforeId?: string) {
+    const result = app.change(ids.length === 1 ? "移动" : "批量缩进", (tx) =>
+      tx.move(ids, parentId, beforeId),
+    );
+    if (!result) return;
     app.render();
-    app.focusNode(app.get(x.id));
+    app.focusNode(app.get(ids[0]));
   }
 
   function indent(x: OutlineNode, out: boolean) {
     const p = app.parent(x),
       i = p.c.indexOf(x.id);
     if (out && p.id !== app.current)
-      move(x, p.p, app.parent(p).c[app.parent(p).c.indexOf(p.id) + 1]);
-    else if (!out && i && app.positions.has(p.c[i - 1])) move(x, p.c[i - 1]);
+      move([x.id], p.p, app.parent(p).c[app.parent(p).c.indexOf(p.id) + 1]);
+    else if (!out && i && app.positions.has(p.c[i - 1]))
+      move([x.id], p.c[i - 1]);
   }
 
   function merge(x: OutlineNode) {
@@ -236,14 +230,7 @@ export function createOperations(app: OperationState) {
       return app.message("请选中连续的同级节点");
     const dest = out ? app.parent(p) : app.get(p.c[i - 1]);
     if (!dest || (out && p.id === app.current)) return;
-    app.change("批量缩进", ({ splice, patch }) => {
-      splice(p.id, i, xs.length);
-      splice(dest.id, out ? dest.c.indexOf(p.id) + 1 : dest.c.length, 0, ids);
-      for (const id of ids) patch(id, { p: dest.id });
-      patch(dest.id, { fold: false });
-    });
-    app.render();
-    app.focusNode(app.get(ids[0]));
+    move(ids, dest.id, out ? dest.c[dest.c.indexOf(p.id) + 1] : undefined);
   }
 
   function paste(e: HTMLTextAreaElement, rows: OutlineNode[]) {

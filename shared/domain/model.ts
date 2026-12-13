@@ -6,6 +6,7 @@ export interface Transaction {
   patch(id: string, props: Partial<OutlineNode>): void;
   splice(parent: string, start: number, count: number, ids?: string[]): void;
   detach(id: string): void;
+  move(ids: string[], parentId: string, beforeId?: string): void;
   removeSubtrees(ids: string[]): string | undefined;
   insert(parent: string, index: number, rows: OutlineNode[]): void;
 }
@@ -160,6 +161,37 @@ export class Outline {
       const { p } = this.rows.get(id);
       splice(p, this.rows.get(p).c.indexOf(id), 1);
     };
+    const move = (ids: string[], parentId: string, beforeId?: string) => {
+      const source = this.rows.get(this.rows.get(ids[0])?.p);
+      const target = this.rows.get(parentId);
+      if (!source || !target) return;
+      const start = source.c.indexOf(ids[0]);
+      if (start < 0 || ids.some((id, index) => source.c[start + index] !== id))
+        return;
+      const moving = new Set(ids);
+      if (
+        beforeId !== undefined &&
+        (moving.has(beforeId) || !target.c.includes(beforeId))
+      )
+        return;
+      for (
+        let ancestor = target;
+        ancestor;
+        ancestor = this.rows.get(ancestor.p)
+      ) {
+        if (moving.has(ancestor.id)) return;
+      }
+      splice(source.id, start, ids.length);
+      const siblings = this.rows.get(parentId).c;
+      splice(
+        parentId,
+        beforeId === undefined ? siblings.length : siblings.indexOf(beforeId),
+        0,
+        ids,
+      );
+      for (const id of ids) patch(id, { p: parentId });
+      patch(parentId, { fold: false });
+    };
     // Collect before modifying: overlapping selections must not delete a
     // descendant twice, and each surviving parent is rewritten only once.
     const removeSubtrees = (ids: string[]) => {
@@ -195,7 +227,7 @@ export class Outline {
       patch(p, { fold: false });
     };
     try {
-      fn({ put, patch, splice, detach, removeSubtrees, insert });
+      fn({ put, patch, splice, detach, move, removeSubtrees, insert });
     } catch (err) {
       for (const [id, x] of before) this.set(id, x);
       throw err;

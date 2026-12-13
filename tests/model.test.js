@@ -61,3 +61,26 @@ test("非法图片和表格在本地写入时回滚整个编辑及搜索索引",
     assert.ok(model.search("摘录").has("a"));
   }
 });
+
+test("移动规则拒绝成环和失效锚点，合法移动可以撤销", () => {
+  const tree = new Outline(seed());
+  for (const args of [
+    ["a", "b"],
+    ["b", "b"],
+    ["b", "home", "gone"],
+    ["a", "home", "a"],
+    ["home", "b"],
+  ]) {
+    assert.deepEqual(
+      tree.change((tx) => tx.move([args[0]], args[1], args[2])),
+      [],
+    );
+    assert.deepEqual([...tree.rows.values()], seed());
+  }
+  const changes = tree.change((tx) => tx.move(["b"], "home", "a"));
+  assert.deepEqual(tree.rows.get("home").c, ["b", "a"]);
+  assert.deepEqual(tree.rows.get("a").c, []);
+  assert.equal(tree.rows.get("b").p, "home");
+  tree.apply(changes, 1);
+  assert.deepEqual([...tree.rows.values()], seed());
+});

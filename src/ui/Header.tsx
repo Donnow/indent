@@ -1,7 +1,7 @@
 import { For, Show, createSignal } from "solid-js";
-import type { ViewState, Operations, Dialogs } from "../types/ui.d.ts";
-import type { OutlineNode } from "../types/outline.d.ts";
-import { Icon, Tool } from "./ui.tsx";
+import type { ViewState, Operations, Dialogs } from "../../types/ui.d.ts";
+import type { OutlineNode } from "../../types/outline.d.ts";
+import { Icon, Tool } from "./components.tsx";
 export function createHeader(
   app: ViewState,
   ops: Pick<Operations, "star">,

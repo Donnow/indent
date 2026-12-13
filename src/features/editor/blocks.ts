@@ -1,9 +1,9 @@
-import type { BlockState, Operations } from "../types/ui.d.ts";
-import { renderGrid } from "./grid.js";
-import { grid } from "../shared/table-data.js";
-import { make } from "../shared/model.ts";
-import { dialog, el } from "./dom.js";
-import type { OutlineNode, TableGrid } from "../types/outline.d.ts";
+import type { BlockState, Operations } from "../../../types/ui.d.ts";
+import { renderGrid } from "../table/grid.js";
+import { grid } from "../../../shared/domain/table-data.js";
+import { make } from "../../../shared/domain/model.ts";
+import { dialog, el } from "../../ui/dom.js";
+import type { OutlineNode, TableGrid } from "../../../types/outline.d.ts";
 
 const commands = [
   ["table", "表格", "▦"],

@@ -30,8 +30,7 @@ src/
     outline/
       OutlineRow.tsx             节点行
       outlineStore.ts            当前节点、选区、展开状态
-      deleteSubtree.ts           删除用例
-      moveNode.ts                移动用例
+      operations.ts              节点交互和选择范围
     editor/                      文本输入、输入法、键盘与焦点
     sidebar/                     导航、收藏和最近访问
     table/                       表格交互与草稿
@@ -41,7 +40,7 @@ src/
     editSession.ts               本地编辑提交、撤销、重做
     applyRemote.ts               远端变更提交与编辑竞争
   infrastructure/
-    indexedDb.ts                 浏览器数据库实现
+    indexedDb.js                 浏览器数据库实现
     syncClient.ts                HTTP、超时和请求取消
   ui/                            跨功能使用的通用组件
 shared/
@@ -52,8 +51,7 @@ server/
   local.js                       本机服务入口与通知流
   sync/
     route.ts                     HTTP、Zod 和错误映射
-    push.ts                      提交用例
-    pull.ts                      拉取用例
+    service.ts                   提交、拉取和回执查询
     repository.ts                SQL 和批次事务
 tests/                           领域、用例、浏览器和 Worker 验收
 ```
@@ -71,30 +69,18 @@ tests/                           领域、用例、浏览器和 Worker 验收
 
 ### 客户端示例：删除子树
 
-当前入口是 [operations.ts 的 remove](../src/operations.ts)，它同时负责改树、切页、重绘和提示。拆分后，快捷键、按钮和菜单调用同一个 `deleteSubtree`。以下为目标接口示意。
+[编辑会话](../src/document/editSession.ts) 提供 `deleteSubtrees(ids)`。单删和多选都传 ID 列表。调用方根据结果决定后续动作。
 
-```ts
-export function deleteSubtree(session: EditSession, nodeId: NodeId) {
-  const node = session.findNode(nodeId)
-  if (!node) return { kind: "missing" } as const
-  if (!node.parentId) return { kind: "root" } as const
-
-  const parentId = node.parentId
-  const commit = session.edit("删除", tree => tree.removeSubtree(nodeId))
-  return { kind: "applied", parentId, saved: commit.saved } as const
-}
-```
-
-- **输入**传节点 ID。用例执行时重新查当前节点，避免长期持有菜单打开时的对象。异步确认后还要复核版本。
-- **领域模型**负责解除父子关系、删除后代、维护索引和生成可逆变更。折叠或搜索隐藏的后代也属于子树。任何一步失败都要恢复修改前的模型和索引。
-- **编辑会话**只记录一次撤销并排入一次本地提交。`applied` 表示内存已更新。`saved` 表示本地事务的完成结果，由会话统一处理失败并通知 Store，禁止遗漏 Promise 拒绝。
-- **界面**在当前页面已被删除时回到父节点，按场景恢复焦点并提供撤销。根节点和过期目标不产生历史或待发记录。
+- 无效选择返回 `undefined`，不产生历史或待发记录。
+- 操作生效后立即返回 `parentId` 和 `saved`。前者用于当前页面被删除后的导航，后者是本地事务结果，成功为 true，失败为 false。保存失败由会话统一报告，保留可导出的内存内容。
+- [领域模型](../shared/domain/model.ts) 负责解除父子关系、删除后代、维护索引和生成可逆变更。折叠或搜索隐藏的后代也属于子树。任何一步失败都要恢复修改前的模型和索引。
+- [操作层](../src/features/outline/operations.ts) 根据结果切换页面、恢复焦点并提供撤销。
 
 单条删除和批量删除共享领域操作。批量删除先过滤已选祖先覆盖的后代，再用一次 `session.edit` 处理全部目标。逐条调用单删用例会把一次用户动作拆成多次撤销。
 
 ### 服务端示例：提交一批变更
 
-保留现有 `POST /api/sync` 与 `action` 字段。下列步骤是从 [worker.ts](../server/worker.ts) 提取 `push` 时必须保留的顺序。
+保留现有 `POST /api/sync` 与 `action` 字段。推送和拉取共享库身份和版本判断，因此集中在 [service.ts](../server/sync/service.ts) 的同一个用例入口。修改时保留下列顺序。
 
 1. 路由先鉴权，用 Zod 校验请求，再把解析后的命令交给用例。
 2. 用例核对库 ID，再按操作 ID 查询回执。已有回执直接返回原确认版本。**必须先查回执，再判断提交游标是否过期**，否则重发成功过的请求会被误判为冲突。
@@ -124,7 +110,7 @@ export function deleteSubtree(session: EditSession, nodeId: NodeId) {
 
 - 节点、修订号、反向历史和待发队列在同一个 IndexedDB 事务中修改。旧标签页不得覆盖新版本。保存成功与同步成功分别显示。
 - 连续输入可以合并撤销记录，不能更改已交给存储的数组或节点。撤销和重做也经过持久化。失焦、开始组字或切换节点时结束当前输入组。
-- 同步落盘期间发生输入或开始组字时，沿用 [sync-write.ts](../src/sync-write.ts) 的顺序恢复原基线，再重新比对。禁止以整页刷新或覆盖本地状态解决竞争。
+- 同步落盘期间发生输入或开始组字时，沿用 [applyRemote.ts](../src/document/applyRemote.ts) 的顺序恢复原基线，再重新比对。禁止以整页刷新或覆盖本地状态解决竞争。
 - 导入替换、冲突选择和恢复需保留确认与备份。表格源码窗口失效时保留草稿。同步默认关闭，不能因打开页面或运行测试上传真实数据。
 
 ## 5. 可读性与性能
@@ -136,14 +122,16 @@ export function deleteSubtree(session: EditSession, nodeId: NodeId) {
 - 单次输入只更新变更节点、索引与相关订阅。避免整库校验、整树复制和全页重绘。整库导入、同步验证及结构变更可执行必要的全局计算。
 - 默认按文本渲染用户输入。原始 HTML 仅用于可信模板或经过处理的渲染结果。对外部数据执行运行时校验，类型断言不承担校验职责。
 
-## 6. 从 v0.5.0 逐步迁移
+## 6. 迁移与回归
 
-| 顺序 | 现有位置 | 一次改动的范围 | 验收重点 |
-| --- | --- | --- | --- |
-| 1 | [operations.ts](../src/operations.ts)、[state.ts](../src/state.ts) | 先提取删除子树用例，复用现有提交路径 | 根节点、隐藏后代、多选、一次撤销、保存失败 |
-| 2 | [state.ts](../src/state.ts)、[history.ts](../src/history.ts) | 提取编辑会话，分开界面焦点与文档事务 | 连续输入、撤销、离线队列、同步期间组字 |
-| 3 | [worker.ts](../server/worker.ts)、[repository.ts](../server/repository.ts) | 提取 push 和 pull，将回执 SQL 收入 Repository | 重发、并发版本竞争、分页一致性、真实 Worker 构建产物 |
-| 4 | [sync.js](../src/sync.js)、[dialogs.js](../src/dialogs.js) | 分离同步面板、调度和网络调用 | 断网重开、后台暂停、冲突选择、草稿保护 |
+v0.5.1 已迁移删除与移动、编辑会话、服务端同步和客户端同步面板。以下行为应当能持续复验。
+
+| 场景 | 验收结果 |
+| --- | --- |
+| 父节点和子节点被重复选中，子节点下还有隐藏后代 | 一次删除后搜索不到后代，撤销一次恢复层级、顺序与索引 |
+| 同步提交期间输入 | 本地输入和远端变更重新比对，刷新后两端一致 |
+| 同一请求重发，旧游标发起新操作 | 前者返回原回执，后者拒绝提交 |
+| 打开过期的冲突面板或编辑草稿 | 不允许旧窗口覆盖新状态，保留可恢复内容 |
 
 每次只迁移一个可验证的行为。新旧入口共存时让旧入口委托到唯一实现。调用方迁完再删除旧入口。目录移动、协议升级和交互改版分开提交。迁移完成后更新[现状文档](architecture.md)。
 

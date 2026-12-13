@@ -91,7 +91,7 @@ try {
   await saved(legacy);
   assert.deepEqual(
     await legacy.evaluate(async () => {
-      const { openStore } = await import("/src/storage.js");
+      const { openStore } = await import("/src/infrastructure/indexedDb.js");
       const store = await openStore();
       await store.load();
       return [

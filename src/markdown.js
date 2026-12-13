@@ -1,6 +1,6 @@
-import { readTable, tableMarkdown } from "../shared/table-data.js";
+import { readTable, tableMarkdown } from "../shared/domain/table-data.js";
 import { formula } from "./formula.js";
-import { make } from "../shared/model.ts";
+import { make } from "../shared/domain/model.ts";
 export const esc = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 export const fence = /^(`{3,})\s*([\w.+#-]*)\s*$/;

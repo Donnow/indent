@@ -1,6 +1,12 @@
-import { assemble } from "../shared/wire.js";
-import { reconcile, same } from "../shared/merge.js";
-import { validate } from "../shared/model.ts";
+import {
+  request,
+  pull,
+  syncURL,
+  watchChanges,
+} from "../../infrastructure/syncClient.ts";
+import { showSyncPanel } from "./panel.ts";
+import { reconcile, same } from "../../../shared/domain/merge.js";
+import { validate } from "../../../shared/domain/model.ts";
 
 export async function syncController({
   db,
@@ -8,8 +14,7 @@ export async function syncController({
   apply,
   notify,
   onStatus,
-  dialog,
-  el,
+  confirmAction,
   exportJSON,
   ready,
 }) {
@@ -26,7 +31,9 @@ export async function syncController({
   const key = "wf-sync-token";
   let token = link ? sessionStorage.getItem(key + link.id) : "";
   let state = link ? (token ? "待检查" : "待解锁") : "仅本地";
-  const online = () => navigator.onLine && !document.hidden;
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const online = () => !signal.aborted && navigator.onLine && !document.hidden;
   function status(label = state) {
     state = label;
     onStatus({ label, error: !!problem || label === "同步失败" });
@@ -34,59 +41,6 @@ export async function syncController({
   function check(rev) {
     if (!ready() || db.revision() !== rev)
       throw Object.assign(Error("编辑中，稍后再试"), { retry: true });
-  }
-  async function call(url, secret, body) {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + secret,
-      },
-      credentials: "same-origin",
-      redirect: "error",
-      cache: "no-store",
-      body: JSON.stringify(body),
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
-    });
-    if (!res.ok) {
-      const msg = (await res.json().catch(() => null))?.error;
-      throw Object.assign(
-        Error(
-          msg ||
-            (res.status === 401 ? "请检查同步密钥" : "请求失败 " + res.status),
-        ),
-        {
-          retry: res.status === 409 || res.status >= 500,
-          auth: res.status === 401,
-        },
-      );
-    }
-    return res.json();
-  }
-  async function pull(config, secret, expected) {
-    const parts = [];
-    let offset = 0,
-      rev = expected;
-    do {
-      const data = await call(config.url, secret, {
-        action: "pull",
-        id: config.id,
-        cursor: config.cursor,
-        rev,
-        offset,
-      });
-      if (
-        data.id !== config.id ||
-        !Number.isSafeInteger(data.rev) ||
-        data.rev < config.cursor ||
-        (rev != null && rev !== data.rev)
-      )
-        throw Error("同步响应版本无效");
-      rev = data.rev;
-      parts.push(...data.parts);
-      offset = data.next;
-    } while (offset !== null);
-    return { rev, delta: assemble(parts) };
   }
   function schedule(ms = 1000) {
     clearTimeout(timer);
@@ -123,14 +77,14 @@ export async function syncController({
     if (link.flight)
       await settle(
         (
-          await call(link.url, token, {
+          await request(controller.signal, link.url, token, {
             action: "receipt",
             op: link.flight.op,
             id: link.id,
           })
         ).ack,
       );
-    const result = await pull(link, token);
+    const result = await pull(controller.signal, link, token);
     let snap = await db.queue();
     if (!same(snap.link, link)) throw Error("其他页面已更改同步设置，请刷新");
     check(snap.rev);
@@ -156,14 +110,14 @@ export async function syncController({
       ]);
       const flight = { op: crypto.randomUUID(), until: snap.rev };
       await mark({ ...link, flight });
-      const reply = await call(link.url, token, {
+      const reply = await request(controller.signal, link.url, token, {
         action: "push",
         cursor: link.cursor,
         id: link.id,
         op: flight.op,
         entries,
       });
-      if (!reply.ack) throw Error("缺少写入回执");
+
       await settle(reply.ack);
     }
     if (!online()) {
@@ -231,26 +185,11 @@ export async function syncController({
     const watcher = new AbortController();
     stream = watcher;
     try {
-      const response = await fetch(link.url, {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + token,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ action: "watch", cursor: link.cursor }),
-        signal: watcher.signal,
-        redirect: "error",
+      await watchChanges(link, token, watcher.signal, () => {
+        if (!online()) return;
+        reconnects = 0;
+        schedule(250);
       });
-      if (!response.ok) return;
-      const reader = response.body.getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) return;
-        if (value.length && online()) {
-          reconnects = 0;
-          schedule(250);
-        }
-      }
     } catch {
     } finally {
       if (stream === watcher) {
@@ -274,46 +213,35 @@ export async function syncController({
       schedule(200);
     }
   }
-  document.addEventListener("compositionend", () => {
-    if (state === "待同步") schedule();
-  });
-  window.addEventListener("offline", pause);
-  window.addEventListener("pagehide", pause);
-  for (const ev of ["online", "pageshow", "focus"])
-    window.addEventListener(ev, resume);
-  document.addEventListener("visibilitychange", () =>
-    document.hidden ? pause() : resume(),
+  document.addEventListener(
+    "compositionend",
+    () => {
+      if (state === "待同步") schedule();
+    },
+    { signal },
   );
-  function cleanURL(raw) {
-    const u = new URL(raw, location.origin);
-    if (
-      u.username ||
-      u.password ||
-      u.search ||
-      u.hash ||
-      u.pathname !== "/api/sync" ||
-      !(
-        u.origin === location.origin ||
-        (u.hostname === "127.0.0.1" &&
-          u.protocol === "http:" &&
-          location.hostname === "127.0.0.1")
-      )
-    )
-      throw Error("只允许本站 /api/sync 或本机同步服务");
-    return u.href;
-  }
+  window.addEventListener("offline", pause, { signal });
+  window.addEventListener("pagehide", pause, { signal });
+  for (const ev of ["online", "pageshow", "focus"])
+    window.addEventListener(ev, resume, { signal });
+  document.addEventListener(
+    "visibilitychange",
+    () => (document.hidden ? pause() : resume()),
+    { signal },
+  );
   async function connect(raw, secret) {
-    const url = cleanURL(raw);
+    const url = syncURL(raw);
     if (secret.length < 32) throw Error("请填写至少 32 位的服务密钥");
     const initial = db.revision();
-    const info = await call(url, secret, { action: "head" });
-    if (!info.id || !Number.isSafeInteger(info.rev))
-      throw Error("同步服务响应无效");
+    const info = await request(controller.signal, url, secret, {
+      action: "head",
+    });
+
     if (link && info.id !== link.id)
       throw Error("服务库已更换，请先导出本地备份");
     if (!link) {
       if (
-        !confirm(
+        !confirmAction(
           info.rev
             ? "服务端已有大纲，将先备份本地，再用服务端内容替换本机全库。继续吗？"
             : "服务端为空，将上传当前全部笔记及图片。继续吗？",
@@ -332,7 +260,12 @@ export async function syncController({
       let updates = [],
         base = [];
       if (info.rev) {
-        const { delta } = await pull({ ...next, cursor: 0 }, secret, info.rev);
+        const { delta } = await pull(
+          controller.signal,
+          { ...next, cursor: 0 },
+          secret,
+          info.rev,
+        );
         const remote = new Map([...delta].filter(([, x]) => x));
         validate([...remote.values()]);
         for (const id of new Set([...rows().keys(), ...remote.keys()]))
@@ -357,7 +290,7 @@ export async function syncController({
     const { plan, delta, rev } = problem;
     const label = plan.structural ? "整个大纲" : "冲突字段";
     if (
-      !confirm(
+      !confirmAction(
         choice === "both"
           ? "原位置保留本地冲突内容，并在首页末尾添加远端节点副本，不复制子树。继续吗？"
           : "将先备份本地数据，再对" +
@@ -368,7 +301,9 @@ export async function syncController({
       )
     )
       return false;
-    const head = await call(link.url, token, { action: "head" });
+    const head = await request(controller.signal, link.url, token, {
+      action: "head",
+    });
     if (head.rev !== rev || head.id !== link.id) {
       problem = null;
       notify("远端已变化，正在重新比对");
@@ -393,127 +328,54 @@ export async function syncController({
     link = next;
     problem = null;
   }
+  async function disconnect() {
+    stopStream();
+    await apply([], { link: null, base: [] });
+    sessionStorage.removeItem(key + link.id);
+    link = null;
+    token = "";
+    problem = null;
+  }
+
   function panel() {
-    const d = dialog("设备同步"),
-      description = el(d, "p", "small");
-    const hint = el(d, "p", "error");
-    hint.textContent = error;
-    function button(name, fn) {
-      return el(d, "button", "option", name, async () => {
-        if (busy || !ready()) {
-          hint.textContent = "请等待本地保存和当前同步完成";
-          return;
-        }
+    const shownLink = link,
+      shownProblem = problem;
+    showSyncPanel({
+      link,
+      locked: !token,
+      state,
+      error,
+      problem,
+      connect,
+      resolve,
+      disconnect,
+      pending: () => db.queue().then((s) => s.base.size),
+      exportJSON,
+      async runAction(action) {
+        if (busy || !ready()) throw Error("请等待本地保存和当前同步完成");
+        if (signal.aborted || shownLink !== link || shownProblem !== problem)
+          throw Error("同步状态已变化，请重新打开");
         busy = true;
         clearTimeout(timer);
         controller = new AbortController();
         try {
-          if ((await fn()) === false) return;
-          d.close();
+          if ((await action()) === false) return false;
           error = "";
           attempt = 0;
           if (link) schedule(0);
           else status("仅本地");
-        } catch (e) {
-          hint.textContent = e.message;
+          return true;
         } finally {
           busy = false;
         }
-      });
-    }
-    if (!link || !token) {
-      description.textContent =
-        "个人同步 · 使用自己的服务。密钥仅保留在此标签页会话中。新设备首次加入会先备份，再下载整个远端大纲。";
-      const url = el(d, "input", "sync-input");
-      url.value =
-        link?.url ||
-        (location.hostname === "127.0.0.1"
-          ? "http://127.0.0.1:58242/api/sync"
-          : "/api/sync");
-      url.readOnly = !!link;
-      url.setAttribute("aria-label", "同步地址");
-      const secret = el(d, "input", "sync-input");
-      secret.type = "password";
-      secret.placeholder = "服务密钥";
-      secret.autocomplete = "off";
-      button("验证并连接", () => connect(url.value, secret.value.trim()));
-    } else {
-      description.textContent =
-        state +
-        " · 远端版本 " +
-        link.cursor +
-        " · 本机 " +
-        link.device.slice(0, 8);
-      db.queue()
-        .then(
-          (s) =>
-            (description.textContent += " · " + s.base.size + " 个待确认节点"),
-        )
-        .catch(() => {});
-      if (problem) {
-        el(
-          d,
-          "p",
-          "",
-          "检测到不同版本。" +
-            (problem.plan.structural
-              ? "树结构或删除冲突，需要整库选择。"
-              : "选择仅影响冲突字段。") +
-            "可先分别导出两份 JSON。",
-        );
-        for (const item of problem.plan.conflicts.slice(0, 20)) {
-          const p = el(d, "pre", "conflict");
-          p.textContent =
-            "本地　" +
-            summary(item.local, item.fields) +
-            "\n远端　" +
-            summary(item.remote, item.fields);
-        }
-        el(d, "button", "option", "导出远端版本", () =>
-          exportJSON([...problem.plan.remote.values()]),
-        );
-        if (
-          !problem.plan.structural &&
-          problem.plan.conflicts.every((item) =>
-            item.fields.every((k) =>
-              ["t", "note", "table", "image"].includes(k),
-            ),
-          )
-        )
-          button("两个版本都保留", () => resolve("both"));
-        button("采用本地版本", () => resolve("local"));
-        button("采用远端版本", () => resolve("remote"));
-      } else button("立即同步", () => {});
-    }
-    el(d, "button", "option", "导出本地版本", () => exportJSON());
-    if (link)
-      button("断开同步，保留本地笔记", async () => {
-        if (
-          !confirm(
-            "将清除待发送队列和连接信息。重新加入时以远端为准，建议先导出本地 JSON。继续吗？",
-          )
-        )
-          return false;
-        stopStream();
-        await apply([], { link: null, base: [] });
-        sessionStorage.removeItem(key + link.id);
-        link = null;
-        token = "";
-        problem = null;
-      });
+      },
+    });
   }
-  function summary(x, fields) {
-    if (!x) return "已删除";
-    return (
-      x.t +
-      " " +
-      fields
-        .filter((k) => k !== "t" && k !== "image")
-        .map((k) => JSON.stringify(x[k]))
-        .join(" ")
-    ).slice(0, 350);
+  function dispose() {
+    listeners.abort();
+    pause();
   }
   if (link && token) schedule(0);
   status();
-  return { panel, dirty, status };
+  return { panel, dirty, status, dispose };
 }

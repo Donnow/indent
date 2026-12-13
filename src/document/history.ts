@@ -1,5 +1,5 @@
-import type { NodeChange } from "../types/outline.d.ts";
-import type { Outline } from "../shared/model.ts";
+import type { NodeChange } from "../../types/outline.d.ts";
+import type { Outline } from "../../shared/domain/model.ts";
 interface Frame {
   changes: NodeChange[];
   label: string;

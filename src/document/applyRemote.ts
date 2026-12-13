@@ -1,9 +1,16 @@
-import type { NodeChange, OutlineNode, SyncLink } from "../types/outline.d.ts";
-import type { openStore } from "./storage.js";
-type Database = Pick<Awaited<ReturnType<typeof openStore>>, "commit">;
+import type {
+  NodeChange,
+  OutlineNode,
+  SyncLink,
+} from "../../types/outline.d.ts";
+import type { openStore } from "../infrastructure/indexedDb.js";
+export type Database = Pick<Awaited<ReturnType<typeof openStore>>, "commit">;
 type Base = Map<string, OutlineNode | null>;
-type Previous = { link: SyncLink; base: Base };
-type Reset = { link: SyncLink | null; base: [string, OutlineNode | null][] };
+export type Previous = { link: SyncLink; base: Base };
+export type Reset = {
+  link: SyncLink | null;
+  base: [string, OutlineNode | null][];
+};
 interface Write {
   db: Database;
   changes: NodeChange[];

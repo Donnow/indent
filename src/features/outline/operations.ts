@@ -1,8 +1,8 @@
-import type { OperationState } from "../types/ui.d.ts";
-import type { Transaction } from "../shared/model.ts";
-import { make } from "../shared/model.ts";
-import { markdown } from "./markdown.js";
-import type { OutlineNode } from "../types/outline.d.ts";
+import type { OperationState } from "../../../types/ui.d.ts";
+import type { Transaction } from "../../../shared/domain/model.ts";
+import { make } from "../../../shared/domain/model.ts";
+import { markdown } from "../../markdown.js";
+import type { OutlineNode } from "../../../types/outline.d.ts";
 
 export function createOperations(app: OperationState) {
   function edit(x: OutlineNode, props: Partial<OutlineNode>) {
@@ -86,39 +86,37 @@ export function createOperations(app: OperationState) {
     app.focusNode(x);
   }
 
-  function remove(x: OutlineNode) {
-    if (!x.p) return;
-    app.change("删除", ({ detach, drop }) => {
-      detach(x.id);
-      drop(x.id);
-    });
-    if (!app.get(app.current)) app.current = x.p;
+  function removeNodes(ids: string[], selectionStart?: number) {
+    const result = app.session.deleteSubtrees(ids);
+    if (!result) return;
+    const { parentId } = result;
+    const batch = selectionStart !== undefined;
+    if (!app.get(app.current)) app.current = parentId;
     app.render();
-    app.message("已删除", true);
+    if (batch)
+      app.focusNode(
+        app.get(app.list.items[Math.max(0, selectionStart - 1)]?.id) ||
+          app.here(),
+      );
+    app.message(batch ? "已删除所选节点及其子节点" : "已删除", true);
   }
 
-  function move(x: OutlineNode, p: string, before?: string) {
-    app.change("移动", ({ detach, splice, patch }) => {
-      detach(x.id);
-      splice(
-        p,
-        before ? app.get(p).c.indexOf(before) : app.get(p).c.length,
-        0,
-        [x.id],
-      );
-      patch(x.id, { p });
-      patch(p, { fold: false });
-    });
+  function move(ids: string[], parentId: string, beforeId?: string) {
+    const result = app.change(ids.length === 1 ? "移动" : "批量缩进", (tx) =>
+      tx.move(ids, parentId, beforeId),
+    );
+    if (!result) return;
     app.render();
-    app.focusNode(app.get(x.id));
+    app.focusNode(app.get(ids[0]));
   }
 
   function indent(x: OutlineNode, out: boolean) {
     const p = app.parent(x),
       i = p.c.indexOf(x.id);
     if (out && p.id !== app.current)
-      move(x, p.p, app.parent(p).c[app.parent(p).c.indexOf(p.id) + 1]);
-    else if (!out && i && app.positions.has(p.c[i - 1])) move(x, p.c[i - 1]);
+      move([x.id], p.p, app.parent(p).c[app.parent(p).c.indexOf(p.id) + 1]);
+    else if (!out && i && app.positions.has(p.c[i - 1]))
+      move([x.id], p.c[i - 1]);
   }
 
   function merge(x: OutlineNode) {
@@ -126,7 +124,7 @@ export function createOperations(app: OperationState) {
       i = p.c.indexOf(x.id),
       prev = app.get(p.c[i - 1]);
     if (!x.t && !x.c.length && !x.note) {
-      remove(x);
+      removeNodes([x.id]);
       app.focusNode(prev || p);
       return;
     }
@@ -214,22 +212,13 @@ export function createOperations(app: OperationState) {
     return result;
   }
 
-  function erase(tx: Transaction, xs: OutlineNode[]) {
-    const ids = new Set(xs.map((x) => x.id));
-    for (const p of new Set(xs.map((x) => x.p)))
-      tx.patch(p, { c: app.get(p).c.filter((id) => !ids.has(id)) });
-    for (const id of ids) tx.drop(id);
-  }
-
   function deleteSelected() {
-    const xs = roots(),
-      i = app.positions.get(xs[0].id);
-    app.change("批量删除", (tx) => erase(tx, xs));
-    app.render();
-    app.focusNode(
-      app.get(app.list.items[Math.max(0, i - 1)]?.id) || app.here(),
-    );
-    app.message("已删除所选节点及其子节点", true);
+    const targets = roots();
+    if (targets.length)
+      removeNodes(
+        targets.map((node) => node.id),
+        app.positions.get(targets[0].id),
+      );
   }
 
   function batchIndent(out: boolean) {
@@ -241,14 +230,7 @@ export function createOperations(app: OperationState) {
       return app.message("请选中连续的同级节点");
     const dest = out ? app.parent(p) : app.get(p.c[i - 1]);
     if (!dest || (out && p.id === app.current)) return;
-    app.change("批量缩进", ({ splice, patch }) => {
-      splice(p.id, i, xs.length);
-      splice(dest.id, out ? dest.c.indexOf(p.id) + 1 : dest.c.length, 0, ids);
-      for (const id of ids) patch(id, { p: dest.id });
-      patch(dest.id, { fold: false });
-    });
-    app.render();
-    app.focusNode(app.get(ids[0]));
+    move(ids, dest.id, out ? dest.c[dest.c.indexOf(p.id) + 1] : undefined);
   }
 
   function paste(e: HTMLTextAreaElement, rows: OutlineNode[]) {
@@ -261,15 +243,14 @@ export function createOperations(app: OperationState) {
       pos = target.t.length;
     app.change("粘贴", (tx) => {
       if (xs.length) {
-        erase(tx, xs);
+        tx.removeSubtrees(xs.map((node) => node.id));
         tx.insert(p.id, i, rows);
         return;
       }
       const left = x.t.slice(0, e.selectionStart),
         right = x.t.slice(e.selectionEnd);
       if (!x.t && !x.c.length && !x.note && !x.star && !x.task && !x.bold) {
-        tx.detach(x.id);
-        tx.drop(x.id);
+        tx.removeSubtrees([x.id]);
         tx.insert(p.id, i, rows);
         return;
       }
@@ -301,38 +282,51 @@ export function createOperations(app: OperationState) {
     app.focusNode(app.get(target.id), "t", pos);
   }
 
-  function bindSelectionEvents() {
+  function bindSelectionEvents(signal: AbortSignal) {
     document.addEventListener(
       "pointerdown",
       (ev) => {
         if (!ev.shiftKey) select();
       },
-      true,
+      { capture: true, signal },
     );
-    document.addEventListener("pointermove", (ev) => {
-      if (app.drag == null || !ev.buttons) return;
-      const target = document
-        .elementFromPoint(ev.clientX, ev.clientY)
-        ?.closest("article .row");
-      const i =
-        target instanceof HTMLElement ? target.dataset.index : undefined;
-      if (i != null && (+i !== app.drag || app.selection)) select(app.drag, +i);
-    });
-    document.addEventListener("pointerup", () => {
-      app.drag = null;
-    });
+    document.addEventListener(
+      "pointermove",
+      (ev) => {
+        if (app.drag == null || !ev.buttons) return;
+        const target = document
+          .elementFromPoint(ev.clientX, ev.clientY)
+          ?.closest("article .row");
+        const i =
+          target instanceof HTMLElement ? target.dataset.index : undefined;
+        if (i != null && (+i !== app.drag || app.selection))
+          select(app.drag, +i);
+      },
+      { signal },
+    );
+    document.addEventListener(
+      "pointerup",
+      () => {
+        app.drag = null;
+      },
+      { signal },
+    );
     for (const name of ["copy", "cut"] as const)
-      document.addEventListener(name, (ev) => {
-        if (!app.selection || !app.page.contains(document.activeElement))
-          return;
-        const text = roots()
-          .map((x) => markdown(app.model.walk(x.id)))
-          .join("\n");
-        ev.preventDefault();
-        ev.clipboardData?.setData("text/plain", text);
-        ev.clipboardData?.setData("application/x-outline-md", text);
-        if (name === "cut") deleteSelected();
-      });
+      document.addEventListener(
+        name,
+        (ev) => {
+          if (!app.selection || !app.page.contains(document.activeElement))
+            return;
+          const text = roots()
+            .map((x) => markdown(app.model.walk(x.id)))
+            .join("\n");
+          ev.preventDefault();
+          ev.clipboardData?.setData("text/plain", text);
+          ev.clipboardData?.setData("application/x-outline-md", text);
+          if (name === "cut") deleteSelected();
+        },
+        { signal },
+      );
   }
 
   return {
@@ -343,7 +337,7 @@ export function createOperations(app: OperationState) {
     fold,
     openNote,
     add,
-    remove,
+    removeNodes,
     move,
     indent,
     merge,

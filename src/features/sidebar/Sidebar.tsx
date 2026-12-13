@@ -1,8 +1,8 @@
-import type { ViewState, Operations, Dialogs } from "../types/ui.d.ts";
-import type { OutlineNode } from "../types/outline.d.ts";
-import { Icon, Tool } from "./ui.tsx";
-import { popup } from "./dom.js";
-import { mountRow } from "./ui.tsx";
+import type { ViewState, Operations, Dialogs } from "../../../types/ui.d.ts";
+import type { OutlineNode } from "../../../types/outline.d.ts";
+import { Icon, Tool } from "../../ui/components.tsx";
+import { popup } from "../../ui/dom.js";
+import { mountRow } from "../../ui/components.tsx";
 type NavItem = {
   id: string;
   d?: number;

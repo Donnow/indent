@@ -1,7 +1,7 @@
-import type { ViewState, Operations, Dialogs } from "../types/ui.d.ts";
-import type { OutlineNode } from "../types/outline.d.ts";
-import { Icon, Tool } from "./ui.tsx";
-import type { Editor } from "../types/ui.d.ts";
+import type { ViewState, Operations, Dialogs } from "../../../types/ui.d.ts";
+import type { OutlineNode } from "../../../types/outline.d.ts";
+import { Icon, Tool } from "../../ui/components.tsx";
+import type { Editor } from "../../../types/ui.d.ts";
 interface RowProps {
   app: ViewState;
   ops: Pick<
@@ -28,8 +28,7 @@ export function Row(props: RowProps) {
     e.currentTarget.style.boxShadow = "";
     const a = app.get(e.dataTransfer.getData("application/x-outline"));
     if (!a || !app.positions.has(a.id)) return;
-    for (let y = x; y; y = app.parent(y)) if (y.id === a.id) return;
-    ops.move(a, x.p, id);
+    ops.move([a.id], x.p, id);
   }
   return (
     <div

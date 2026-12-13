@@ -21,12 +21,15 @@ export default defineConfig(async ({ mode }) => {
       ? { outDir: "dist-edge" }
       : {
           rollupOptions: {
-            input: { index: "index.html", storage: "src/storage.js" },
+            input: {
+              index: "index.html",
+              storage: "src/infrastructure/indexedDb.js",
+            },
             preserveEntrySignatures: "strict" as const,
             output: {
               entryFileNames: (chunk) =>
                 chunk.name === "storage"
-                  ? "src/storage.js"
+                  ? "src/infrastructure/indexedDb.js"
                   : "assets/[name]-[hash].js",
             },
           },

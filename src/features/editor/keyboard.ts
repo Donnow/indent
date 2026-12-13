@@ -3,10 +3,10 @@ import type {
   AppState,
   Operations,
   Blocks,
-} from "../types/ui.d.ts";
-import { make } from "../shared/model.ts";
-import { fence } from "./markdown.js";
-import type { OutlineNode } from "../types/outline.d.ts";
+} from "../../../types/ui.d.ts";
+import { make } from "../../../shared/domain/model.ts";
+import { fence } from "../../markdown.js";
+import type { OutlineNode } from "../../../types/outline.d.ts";
 
 export function createKeyHandler(
   app: EditorState,

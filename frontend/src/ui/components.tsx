@@ -5,9 +5,9 @@ type SymbolName = keyof typeof paths;
 export function BrandMark() {
   return (
     <svg class="brand-mark" viewBox="0 0 17 14" aria-hidden="true">
-      <rect width="3" height="3" fill="#F15A39" />
+      <rect class="mark-dot" width="3" height="3" />
       <path
-        fill="#19293A"
+        class="mark-ink"
         d="M4 0H17V3H4Z M7 5.5H17v3H7Z M0 4H3V10.4Q3 11 3.6 11H17V14H3.25Q0 14 0 10.75Z"
       />
     </svg>

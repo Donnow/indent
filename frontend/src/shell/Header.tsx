@@ -83,28 +83,30 @@ export function createHeader(
   function Header() {
     return (
       <>
-        <button
-          id="directory-toggle"
-          aria-expanded={open()}
-          aria-controls="directory"
-          aria-label={open() ? "收起目录" : "展开目录"}
-          title={open() ? "收起目录" : "展开目录"}
-          aria-keyshortcuts="Meta+Backslash Control+Backslash"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setDirectory(!open())}
-        >
-          <Icon name="panel" />
-        </button>
-        <button
-          class="workspace"
-          title="工作区菜单"
-          aria-haspopup="true"
-          onClick={(e) => dialogs.workspace(e.currentTarget, go)}
-        >
-          <BrandMark />
-          <span>一格 · Indent</span>
-          <Icon name="down" />
-        </button>
+        <div class="collapsed-controls">
+          <button
+            id="directory-toggle"
+            aria-expanded={open()}
+            aria-controls="directory"
+            aria-label={open() ? "收起目录" : "展开目录"}
+            title={open() ? "收起目录" : "展开目录"}
+            aria-keyshortcuts="Meta+Backslash Control+Backslash"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setDirectory(!open())}
+          >
+            <Icon name="panel" />
+          </button>
+          <button
+            class="workspace"
+            title="工作区菜单"
+            aria-haspopup="true"
+            onClick={(e) => dialogs.workspace(e.currentTarget, go)}
+          >
+            <BrandMark />
+            <span>一格 · Indent</span>
+            <Icon name="down" />
+          </button>
+        </div>
         <div class="history">
           <Tool
             name="left"
@@ -186,5 +188,5 @@ export function createHeader(
       </>
     );
   }
-  return { Header, header, setDirectory };
+  return { Header, header, setDirectory, toggleSearch, open };
 }

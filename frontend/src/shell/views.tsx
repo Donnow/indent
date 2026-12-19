@@ -9,7 +9,7 @@ import type {
   Editor,
   Dialogs,
 } from "../../types/ui.d.ts";
-import { el, btn, resize } from "../ui/dom.js";
+import { el, resize } from "../ui/dom.js";
 import { mountRow } from "../ui/components.tsx";
 import { createHeader } from "./Header.tsx";
 import { createSidebar } from "./Sidebar.tsx";
@@ -20,7 +20,7 @@ export function createViews(
   ed: Editor,
   dialogs: Dialogs,
 ) {
-  const { Header, header, setDirectory } = createHeader(
+  const { Header, header, setDirectory, toggleSearch, open } = createHeader(
     app,
     ops,
     dialogs,
@@ -28,7 +28,11 @@ export function createViews(
     render,
     content,
   );
-  const { Sidebar, sidebar } = createSidebar(app, ops, dialogs, go);
+  const { Sidebar, sidebar } = createSidebar(app, ops, dialogs, go, {
+    open,
+    setDirectory,
+    toggleSearch,
+  });
   const rowActions = { app, ops, ed, dialogs, go };
   const disposers: (() => void)[] = [];
   // Rewrap the active textarea as the sidebar changes the writing width.
@@ -76,9 +80,6 @@ export function createViews(
     );
     if (filtered && !items.length)
       el(app.page, "div", "small", "没有找到匹配的条目");
-    btn(app.page, "plus", "添加条目", () => ops.add(app.here()), "add").append(
-      "添加条目",
-    );
   }
 
   function render() {

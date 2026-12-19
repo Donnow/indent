@@ -55,7 +55,9 @@ try {
   await page.goto(process.env.URL || "http://127.0.0.1:58241/");
   await saved();
   await page.locator(".row .bullet").first().click();
-  await page.locator(".add").click();
+  await page.locator(".title textarea").click();
+  await press("End");
+  await press("Enter");
   await type("/表格");
   await press("Enter");
   await page.getByRole("button", { name: "2 行 3 列" }).click();

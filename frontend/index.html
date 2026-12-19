@@ -8,15 +8,18 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./src/styles/tokens.css" />
     <link rel="stylesheet" href="./src/styles/blocks.css" />
     <link rel="stylesheet" href="./src/styles/style.css" />
     <link rel="stylesheet" href="./src/styles/shell.css" />
   </head>
   <body>
-    <header></header>
     <aside id="directory" aria-label="目录"></aside>
     <div class="shade" aria-hidden="true"></div>
-    <main><article></article></main>
+    <main>
+      <header></header>
+      <article></article>
+    </main>
     <div id="pop" hidden></div>
     <div id="toast" hidden></div>
     <script type="module" src="./src/app.ts"></script>

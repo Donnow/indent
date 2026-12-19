@@ -17,7 +17,7 @@
 | 修改目标 | 位置 | 边界 |
 | --- | --- | --- |
 | 启动、迁移、全局事件、失败恢复 | frontend/src/app.ts | 组装各模块并管理页面生命周期 |
-| 顶栏、侧栏、导航、搜索、偏好 | frontend/src/shell/ | search 管理查询词与开关，navigation 管理访问记录，views 挂载组件。顶栏与目录布局在 frontend/src/styles/shell.css，开合与焦点验收见 tests/e2e/directory.e2e.js。state 连接编辑会话，仍有共享可变状态，由 frontend/types/ui.d.ts 收窄权限 |
+| 顶栏、侧栏、导航、搜索、偏好 | frontend/src/shell/ | search 管理查询词与开关，navigation 管理访问记录，views 挂载组件。品牌色板与视觉变量集中在 frontend/src/styles/tokens.css（规范见 [设计规范](design.md) 与 [配色规范](brand/indent/palette.md)），托盘与纸卡布局在 frontend/src/styles/shell.css，开合与焦点验收见 tests/e2e/directory.e2e.js。state 连接编辑会话，仍有共享可变状态，由 frontend/types/ui.d.ts 收窄权限 |
 | 大纲操作、选择、可见节点 | frontend/src/features/outline/ | visibleNodes 只计算可见项和索引，不访问 DOM |
 | 键盘、输入法、内容块、表格 | frontend/src/features/editor/ | 表格是编辑器内部的内容块，源码窗口须保留过期草稿 |
 | 设备同步、备份 | frontend/src/features/sync/、backup/ | 前者负责调度与冲突选择，后者负责自动快照、迁移、导入与历史窗口 |
@@ -111,6 +111,7 @@
 | 文档 | 只写什么 | 修改时机 |
 | --- | --- | --- |
 | 本文 | 规则、模块账本、迁移状态、验收门禁 | 增删规则、迁移模块、变更归属或验收方式时 |
+| [design.md](design.md) | 界面视觉气质、托盘纸卡布局、朱红边界与排版交互规范 | 调整布局、色板、图标或核心交互规范时 |
 | [architecture.md](architecture.md) | 现状与数据流：一次操作经过哪些模块 | 实际流程或入口变化时；不写规则 |
 | [sync.md](sync.md) | 同步协议 v1 的字段、时序和故障语义 | 协议或兼容性变化时 |
 | [README.md](../README.md) | 用户使用说明和命令 | 行为、操作方式或命令变化时 |

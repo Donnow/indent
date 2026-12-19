@@ -17,7 +17,7 @@
 
 ## 搜索与导航
 
-[顶栏](../frontend/src/shell/Header.tsx) 固定工作区、查找、显示和页面操作的位置。[目录](../frontend/src/shell/Sidebar.tsx) 用虚拟列表展示收藏和节点树，底部订阅本地保存与同步状态。收起目录时，异常状态转到顶栏。开合只切换目录可交互状态和布局样式，保留正在编辑的 DOM 与选区。页面宽度变化时由 views 中的 ResizeObserver 更新活动输入框高度。窄屏使用覆盖式目录。
+界面采用墨蓝侧栏托盘与圆角纯白纸卡的两层结构。[目录](../frontend/src/shell/Sidebar.tsx) 承载工作区菜单、收起按钮、查找入口、虚拟化的收藏与节点树，以及底部的保存与同步状态。[顶栏](../frontend/src/shell/Header.tsx) 位于白纸卡片顶部，承载历史前进后退、面包屑、显示选项与页面选项；收起目录或处于窄屏时，展开按钮、工作区菜单、查找入口及异常状态自动出现在顶栏。开合只切换目录可交互状态与纸卡左边距，保留正在编辑的 DOM 与选区。页面宽度变化时由 views 中的 ResizeObserver 更新活动输入框高度。窄屏使用覆盖式墨蓝抽屉。
 
 顶栏、标签和快捷键调用 [search.ts](../frontend/src/shell/search.ts)。清空查询保留输入框，关闭搜索同时清空查询。[visibleNodes.ts](../frontend/src/features/outline/visibleNodes.ts) 遍历当前子树，按完成状态、命中项与折叠条件生成虚拟列表。进入节点时 [navigation.ts](../frontend/src/shell/navigation.ts) 更新历史和最近访问，再关闭搜索。偏好与笔记分开保存。
 

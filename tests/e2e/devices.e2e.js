@@ -258,7 +258,9 @@ try {
   await row(a).fill("通知恢复");
   await value(b, 0, "通知恢复");
   console.log("通知流中断后自动重连并接收更新通过");
-  await a.locator(".add").click();
+  await a.locator(".title textarea").click();
+  await a.keyboard.press("End");
+  await a.keyboard.press("Enter");
   await a.keyboard.insertText("/表格");
   await a.keyboard.press("Enter");
   await a.getByRole("button", { name: "2 行 3 列" }).click();

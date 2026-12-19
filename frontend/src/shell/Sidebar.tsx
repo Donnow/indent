@@ -1,6 +1,7 @@
+import type { Accessor } from "solid-js";
 import type { ViewState, Operations, Dialogs } from "../../types/ui.d.ts";
 import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
-import { Icon, Tool, mountRow } from "../ui/components.tsx";
+import { BrandMark, Icon, Tool, mountRow } from "../ui/components.tsx";
 type NavItem = {
   id: string;
   d?: number;
@@ -12,14 +13,55 @@ type NavItem = {
 export function createSidebar(
   app: ViewState,
   ops: Pick<Operations, "add">,
-  dialogs: Pick<Dialogs, "menu" | "versions">,
+  dialogs: Pick<Dialogs, "menu" | "versions" | "workspace">,
   go: (node: OutlineNode) => void,
+  controls: {
+    open: Accessor<boolean>;
+    setDirectory: (value: boolean) => void;
+    toggleSearch: () => void;
+  },
 ) {
   let navHost: HTMLDivElement;
   const { title, saving, sync } = app.indicators;
   function Sidebar() {
     return (
       <>
+        <div class="side-top">
+          <div class="side-head">
+            <button
+              class="workspace"
+              title="工作区菜单"
+              aria-haspopup="true"
+              onClick={(e) => dialogs.workspace(e.currentTarget, go)}
+            >
+              <BrandMark />
+              <span>一格 · Indent</span>
+              <Icon name="down" />
+            </button>
+            <button
+              id="side-toggle"
+              aria-expanded={controls.open()}
+              aria-controls="directory"
+              aria-label="收起目录"
+              title="收起目录"
+              aria-keyshortcuts="Meta+Backslash Control+Backslash"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => controls.setDirectory(false)}
+            >
+              <Icon name="panel" />
+            </button>
+          </div>
+          <button
+            class="side-search"
+            title="搜索（⌘K）"
+            aria-label="搜索"
+            onClick={controls.toggleSearch}
+          >
+            <Icon name="search" />
+            <span>查找</span>
+            <kbd>⌘ K</kbd>
+          </button>
+        </div>
         <div
           class="virtual"
           ref={(el) => {

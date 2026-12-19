@@ -1,0 +1,110 @@
+import { visit } from "./navigation.ts";
+import { visibleNodes } from "../features/outline/visibleNodes.ts";
+import { setPageTitle } from "../ui/title.ts";
+import { render as mount } from "solid-js/web";
+import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
+import type {
+  ViewState,
+  Operations,
+  Editor,
+  Dialogs,
+} from "../../types/ui.d.ts";
+import { el, btn, resize } from "../ui/dom.js";
+import { mountRow } from "../ui/components.tsx";
+import { createHeader } from "./Header.tsx";
+import { createSidebar } from "./Sidebar.tsx";
+import { Row } from "../features/outline/OutlineRow.tsx";
+export function createViews(
+  app: ViewState,
+  ops: Operations,
+  ed: Editor,
+  dialogs: Dialogs,
+) {
+  const { Header, header, setDirectory } = createHeader(
+    app,
+    ops,
+    dialogs,
+    go,
+    render,
+    content,
+  );
+  const { Sidebar, sidebar } = createSidebar(app, ops, dialogs, go);
+  const rowActions = { app, ops, ed, dialogs, go };
+  const disposers: (() => void)[] = [];
+  // Rewrap the active textarea as the sidebar changes the writing width.
+  let lastWidth = 0;
+  const pageSize = new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    if (width === lastWidth) return;
+    lastWidth = width;
+    const field = document.activeElement;
+    if (
+      field instanceof HTMLTextAreaElement &&
+      field.matches("textarea.edit") &&
+      app.page.contains(field)
+    )
+      resize(field);
+  });
+  pageSize.observe(app.page);
+  function go(x: OutlineNode, track = true) {
+    if (!x) return;
+    visit(app, x, track);
+    app.savePreferences();
+    if (innerWidth <= 780) setDirectory(false);
+    render();
+    scrollTo(0, 0);
+  }
+  function content() {
+    app.selection = app.drag = null;
+    app.page.replaceChildren();
+    const x = app.here();
+    app.page.classList.toggle("wide", x.kind === "table");
+    ed.editor(app.page, x, "t", true);
+    if (x.note !== undefined) ed.editor(app.page, x, "note");
+    const { items, positions, filtered } = visibleNodes(
+      app.model,
+      x,
+      app.search.query,
+      app.show,
+    );
+    app.positions = positions;
+    app.list.reset(
+      el(app.page, "div", "virtual"),
+      items,
+      (host: HTMLElement, item: { id: string; d: number }, index: number) =>
+        mountRow(host, () => <Row {...rowActions} {...item} index={index} />),
+    );
+    if (filtered && !items.length)
+      el(app.page, "div", "small", "没有找到匹配的条目");
+    btn(app.page, "plus", "添加条目", () => ops.add(app.here()), "add").append(
+      "添加条目",
+    );
+  }
+
+  function render() {
+    if (!disposers.length) {
+      disposers.push(mount(() => <Header />, app.bar));
+      disposers.push(mount(() => <Sidebar />, app.side));
+    }
+    app.pop.hidden = true;
+    if (app.current !== app.here().id) {
+      app.current = app.here().id;
+      app.savePreferences();
+    }
+    setPageTitle(app.here().t);
+    sidebar();
+    content();
+    header();
+  }
+
+  return {
+    go,
+    render,
+    header,
+    setDirectory,
+    dispose() {
+      pageSize.disconnect();
+      for (const dispose of disposers.splice(0)) dispose();
+    },
+  };
+}

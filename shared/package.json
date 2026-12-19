@@ -1,0 +1,19 @@
+{
+  "name": "@grove/shared",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit --noImplicitAny --checkJs false"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12",
+    "@types/node": "^26.6.12"
+  },
+  "exports": {
+    "./domain/*": "./domain/*",
+    "./protocol/*": "./protocol/*"
+  }
+}

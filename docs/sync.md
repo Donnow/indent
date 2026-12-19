@@ -26,9 +26,9 @@ Node 24 或以上。在项目目录开两个终端，分别运行 `npm start` �
 
 ## Workers + D1 入口（尚未在线部署）
 
-先运行 `npm run test:worker`。它使用 Miniflare 及独立的临时 D1，执行 server/schema.sql 并检查构建后的 API。无需线上账户或生产密钥。`npm run dev:worker` 可启动 Cloudflare Vite 插件，本地交互测试需要为开发库初始化同一份 schema，并在 server/.dev.vars 中设置独立测试密钥。
+先运行 `npm run test:worker`。它使用 Miniflare 及临时 D1，执行 backend/schema.sql 并检查构建后的 API。无需线上账户或生产密钥。根目录的 `npm run dev:worker` 使用 backend/wrangler.example.jsonc 启动独立 API，本地开发库要先初始化同一份 schema，并在 backend/.dev.vars 中设置独立测试密钥和 APP_ORIGIN。
 
-1. 如需部署，将 server/wrangler.example.jsonc 复制为 server/wrangler.jsonc，填入专用空 D1 库的 ID，绑定名为 DB。旧配置需把 main 更新为 worker.ts，并按示例让 Vite 管理静态资源目录。使用 Wrangler 对目标库执行 server/schema.sql。运行 `npm run build:worker` 生成 dist-edge/，其中 client/ 为静态资源，Worker 子目录包含部署配置和入口。请勿将整个 dist-edge/ 作为公开静态目录。
+1. Worker 打包与前端静态构建独立。原 server/ 目录下的本地配置需要迁往 backend/，将 main 改为 src/worker.ts。部署配置从 backend/wrangler.example.jsonc 复制为 backend/wrangler.jsonc，填入专用 D1 库 ID，绑定名为 DB。部署前在目标库执行 backend/schema.sql。前端只发布 frontend/dist/，同域反向代理把 /api/sync 转到 Worker。也可在本地部署配置中加入 `"assets": {"directory":"../frontend/dist","binding":"ASSETS","run_worker_first":["/api/*"]}`，先构建前端，再使用该配置。不要公开 backend/dist/。
 2. 设置名为 SYNC_TOKEN 的 Worker secret，使用独立生成的高熵随机密钥，至少 32 位，不放在静态资源内。使用该配置部署，推荐再对整个站点和所有访问入口设置 Cloudflare Access。未设置密钥时 API 拒绝访问。网页与 API 使用同一 HTTPS 域名，地址填 /api/sync。
 3. Worker 版本没有本机通知流，靠前台编辑、重新聚焦、联网和手动操作触发。D1 的批次、资源、存储和运行时限制尚未在线验证。先用测试库演练恢复，勿直接用唯一一份真实数据试部署。
 4. 不要把现有本机服务或 Vite 开发服务器直接开放到公网。同步地址不支持任意第三方域名。

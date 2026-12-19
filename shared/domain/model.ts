@@ -1,5 +1,5 @@
 import { validGrid } from "./table-data.js";
-import type { OutlineNode, NodeChange } from "../../types/outline.d.ts";
+import type { OutlineNode, NodeChange } from "./outline.d.ts";
 type LegacyNode = Omit<OutlineNode, "c" | "p"> & { c: LegacyNode[] };
 export interface Transaction {
   put(id: string, x?: OutlineNode): void;

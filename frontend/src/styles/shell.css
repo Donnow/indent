@@ -1,0 +1,352 @@
+:root {
+  --bar-height: 52px;
+  --directory-width: 244px;
+  --divider: #e5e7ea;
+  --muted: #70767d;
+  --hover: #edf0f3;
+  --slide: 235ms cubic-bezier(0.22, 0.75, 0.25, 1);
+}
+header {
+  height: var(--bar-height);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #fff;
+  border-bottom: 1px solid var(--divider);
+  color: #515961;
+  font-size: 13px;
+}
+header svg {
+  width: 17px;
+  height: 17px;
+}
+header button {
+  height: 32px;
+  min-width: 32px;
+  flex: none;
+  gap: 6px;
+}
+header .workspace {
+  padding-inline: 6px;
+  color: #252628;
+  font-size: 14px;
+  font-weight: 600;
+}
+.workspace svg {
+  width: 13px;
+  color: var(--muted);
+}
+#directory-toggle svg {
+  width: 19px;
+  height: 19px;
+  fill: transparent;
+  transition: fill var(--slide);
+}
+#directory-toggle[aria-expanded="true"] svg {
+  fill: #dce3eb;
+}
+.history {
+  display: flex;
+  align-items: center;
+  border-left: 1px solid var(--divider);
+  padding-left: 8px;
+  margin-left: 4px;
+  height: 18px;
+}
+.history button {
+  min-width: 26px;
+}
+.history svg {
+  width: 15px;
+}
+#crumb {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  min-width: 0;
+  gap: 3px;
+  flex: 1;
+}
+#crumb button {
+  padding: 0 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 18vw;
+}
+#crumb button:first-child {
+  display: flex;
+  flex: none;
+}
+#crumb > svg {
+  width: 13px;
+  color: #a5aab0;
+}
+#crumb button:last-child {
+  color: #303337;
+  font-weight: 550;
+}
+.find {
+  padding: 0 9px;
+}
+.find kbd {
+  font: 11px/16px system-ui;
+  border: 1px solid #dfe1e4;
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+header button.active {
+  background: #e7eef5;
+  color: #31587b;
+}
+header .alert {
+  max-width: 28vw;
+  line-height: 1.2;
+  font-size: 12px;
+}
+#search {
+  width: clamp(140px, 22vw, 290px);
+  border: 1px solid #9babbd;
+  outline: none;
+  border-radius: 7px;
+  padding: 5px 10px;
+  color: #252628;
+  min-width: 0;
+}
+aside {
+  position: fixed;
+  top: var(--bar-height);
+  bottom: 0;
+  width: var(--directory-width);
+  background: #f6f7f8;
+  border-right: 1px solid var(--divider);
+  padding: 10px 12px 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  z-index: 4;
+  font-size: 14px;
+  color: #41474d;
+  user-select: none;
+  transition: transform var(--slide);
+}
+aside.off {
+  transform: translateX(-100%);
+}
+aside .virtual {
+  flex: none;
+}
+main {
+  transition: margin-left var(--slide);
+}
+aside:not(.off) ~ main {
+  margin-left: var(--directory-width);
+}
+.shade {
+  display: none;
+}
+.nav,
+.section {
+  display: flex;
+  align-items: center;
+}
+.nav {
+  height: 36px;
+  border-radius: 6px;
+  padding-left: calc(14px * var(--level));
+}
+.nav.favorite {
+  padding-left: 8px;
+}
+.nav.selected {
+  background: #e2e8ef;
+  color: #23394f;
+  font-weight: 600;
+}
+.nav svg,
+.section svg,
+.side-foot svg {
+  width: 16px;
+  height: 16px;
+  color: #727b86;
+}
+.nav .jump {
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 0 5px;
+  height: 100%;
+}
+.nav .jump:hover {
+  background: none;
+}
+.nav span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nav-fold,
+.nav > i {
+  width: 23px;
+  height: 28px;
+  flex: none;
+}
+.nav-fold svg {
+  width: 13px;
+}
+.nav-fold[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.section {
+  height: 52px;
+  justify-content: space-between;
+  padding: 12px 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.section[data-index="0"] {
+  height: 40px;
+  padding-top: 0;
+}
+.section:not([data-index="0"]):before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 8px;
+  right: 8px;
+  border-top: 1px solid var(--divider);
+}
+.section button {
+  padding: 5px;
+  gap: 6px;
+}
+.section button:first-child svg {
+  width: 12px;
+}
+.side-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  border-top: 1px solid var(--divider);
+  background: #f6f7f8;
+  padding: 9px 0 max(9px, env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 0 #f6f7f8;
+  min-height: 49px;
+}
+.side-foot button {
+  padding: 5px 7px;
+  gap: 7px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #606974;
+}
+.side-foot .error {
+  color: #b33636;
+}
+aside .virtual {
+  margin-bottom: 24px;
+}
+@media (max-width: 780px) {
+  :root {
+    --directory-width: min(82vw, 290px);
+    --bar-height: 48px;
+  }
+  header {
+    padding: 0 8px;
+    gap: 1px;
+  }
+  header button {
+    min-width: 35px;
+    height: 37px;
+  }
+  header .workspace {
+    font-size: 13px;
+  }
+  .history,
+  .find span,
+  .find kbd {
+    display: none;
+  }
+  .find {
+    padding: 0;
+  }
+  /* The page title is already in the document. Keep only the way back. */
+  #crumb > svg,
+  #crumb button:not(:first-child) {
+    display: none;
+  }
+  #crumb:has(button:nth-of-type(3)) button:nth-last-of-type(2) {
+    display: block;
+    max-width: 100%;
+    min-width: 0;
+  }
+  #crumb:has(button:nth-of-type(3)) button:first-child,
+  header:has(#search) #crumb,
+  header:has(.alert) #crumb {
+    display: none;
+  }
+  header:has(#search) #search {
+    flex: 1;
+  }
+  header:has(.alert) .alert {
+    margin-left: auto;
+  }
+  header:has(#search) .alert {
+    max-width: 80px;
+  }
+
+  header:has(#search) .workspace,
+  header:has(.alert) .workspace {
+    display: none;
+  }
+  #search {
+    font-size: 16px;
+    width: min(49vw, 240px);
+  }
+  aside:not(.off) ~ main {
+    margin: 0;
+  }
+  aside .nav {
+    height: 42px;
+  }
+  .nav-fold,
+  .nav > i {
+    width: 30px;
+    height: 38px;
+  }
+  .shade {
+    display: block;
+    position: fixed;
+    inset: var(--bar-height) 0 0;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0;
+    background: #1823332b;
+    transition: opacity var(--slide);
+  }
+  aside:not(.off) + .shade {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  aside,
+  main,
+  .shade,
+  #directory-toggle svg {
+    transition: none;
+  }
+}

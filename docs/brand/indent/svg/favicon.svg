@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" role="img">
+  <title>一格 · Indent</title>
+  <style>@media (prefers-color-scheme: dark) { path { fill: #FCF9F3 } rect { fill: #FF7654 } }</style>
+<g transform="translate(0 1) scale(1)">
+  <rect width="3" height="3" fill="#F15A39"/>
+  <path fill="#19293A" d="M4 0H16V3H4Z M7 5H16v3H7Z M0 4H3V9.45Q3 10 3.55 10H16V13H3.2Q0 13 0 9.8Z"/>
+</g>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img">
+  <title>一格 · Indent</title>
+<path fill="#FCF9F3" d="M512 0C717 0 815 0 890 45C928 68 956 96 979 134C1024 209 1024 307 1024 512C1024 717 1024 815 979 890C956 928 928 956 890 979C815 1024 717 1024 512 1024C307 1024 209 1024 134 979C96 956 68 928 45 890C0 815 0 717 0 512C0 307 0 209 45 134C68 96 96 68 134 45C209 0 307 0 512 0Z"/><g transform="translate(189 246) scale(38)">
+  <rect width="3" height="3" fill="#F15A39"/>
+  <path fill="#19293A" d="M4 0H17V3H4Z M7 5.5H17v3H7Z M0 4H3V10.4Q3 11 3.6 11H17V14H3.25Q0 14 0 10.75Z"/>
+</g>
+</svg>

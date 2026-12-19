@@ -8,4 +8,5 @@ node_modules/
 
 dist/
 server/wrangler.jsonc
+backend/wrangler.jsonc
 dist-edge/

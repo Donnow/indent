@@ -1,5 +1,7 @@
 import { chromium } from "playwright-core";
 import { globSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 const executablePath =
   process.env.CHROME ||
@@ -44,7 +46,7 @@ const press = (k) => page.keyboard.press(k),
   type = (s) => page.keyboard.insertText(s);
 const paste = async (t) => {
   await page.evaluate((s) => navigator.clipboard.writeText(s), t);
-  await press("Meta+v");
+  await press("ControlOrMeta+v");
 };
 const cells = page.locator(".cell");
 const saved = () =>
@@ -66,14 +68,14 @@ try {
   assert.equal(await cells.nth(3).inputValue(), "笔记");
   await press("Shift+ArrowDown");
   await press("Shift+ArrowRight");
-  await press("Meta+c");
+  await press("ControlOrMeta+c");
   assert.equal(
     await page.evaluate(() => navigator.clipboard.readText()),
     "项目\t状态\n笔记\t**完成**",
   );
   await press("Delete");
   assert.equal(await cells.first().inputValue(), "");
-  await press("Meta+z");
+  await press("ControlOrMeta+z");
   assert.equal(await cells.first().inputValue(), "项目");
   await cells.last().click();
   await press("Tab");
@@ -93,7 +95,7 @@ try {
   await source.fill((await source.inputValue()).replace("项目", "事项"));
   await page.getByText("应用", { exact: true }).click();
   assert.equal(await cells.first().inputValue(), "事项");
-  await press("Meta+Enter");
+  await press("ControlOrMeta+Enter");
   await type("/math");
   await press("Enter");
   await type("\\frac{a}{b}");
@@ -197,7 +199,7 @@ try {
   assert.equal(await page.locator(".katex").count(), 2);
   assert.equal(await page.locator(".picture img").count(), 1);
   console.log("完整 JSON 导出、替换和恢复通过");
-  await page.screenshot({ path: "/private/tmp/wf-blocks.png" });
+  await page.screenshot({ path: join(tmpdir(), "wf-blocks.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(120);
   assert.ok(
@@ -205,7 +207,7 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
-  await press("Meta+f");
+  await press("ControlOrMeta+f");
   await page.locator("#search").fill("笔记");
   assert.equal(await page.locator(".sheet").count(), 1);
   assert.deepEqual(errors, []);

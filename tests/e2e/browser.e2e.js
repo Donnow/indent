@@ -72,29 +72,29 @@ try {
   await page.locator("#pop button").filter({ hasText: "删除" }).click();
   await saved();
   assert.equal(await rows.count(), 2);
-  await press("Meta+z");
+  await press("ControlOrMeta+z");
   await saved();
   assert.equal(await rows.first().inputValue(), "甲");
   assert.equal(await rows.count(), 3);
   const taskCount = () => page.locator(".task").count();
   await rows.first().focus();
   await press("Home");
-  await press("Meta+Shift+l");
+  await press("ControlOrMeta+Shift+l");
   assert.equal(await taskCount(), 1);
   assert.equal(await active(), "甲");
   assert.equal(
     await page.evaluate(() => document.activeElement.selectionStart),
     0,
   );
-  await press("Meta+Enter");
+  await press("ControlOrMeta+Enter");
   assert.equal(await page.locator(".row.done").count(), 1);
   await press("Backspace");
   assert.equal(await page.locator(".row.done").count(), 0);
   assert.equal(await taskCount(), 0);
   assert.equal(await rows.count(), 3);
-  await press("Meta+z");
+  await press("ControlOrMeta+z");
   assert.equal(await page.locator(".row.done .task").count(), 1);
-  await press("Meta+Shift+z");
+  await press("ControlOrMeta+Shift+z");
   await rows.first().hover();
   await page.locator(".task-switch").first().click();
   assert.equal(await taskCount(), 1);
@@ -114,37 +114,37 @@ try {
   console.log("待办快捷键、完成后转换、撤销、行内按钮、批量切换与前缀通过");
   await rows.first().focus();
   await press("Shift+ArrowDown");
-  await press("Meta+c");
+  await press("ControlOrMeta+c");
   await press("Escape");
   await rows.last().focus();
   await press("End");
   await press("Enter");
-  await press("Meta+v");
+  await press("ControlOrMeta+v");
   assert.equal(await rows.count(), 5);
-  await press("Meta+z");
-  await press("Meta+z");
+  await press("ControlOrMeta+z");
+  await press("ControlOrMeta+z");
   assert.equal(await rows.count(), 3);
   await rows.first().focus();
   await press("End");
   await press("ArrowRight");
   assert.equal(await active(), "乙");
   await press("Shift+ArrowDown");
-  await press("Meta+c");
+  await press("ControlOrMeta+c");
   const clip = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(clip, "- 乙\n- 丙");
   await press("Backspace");
   assert.equal(await rows.count(), 1);
-  await press("Meta+z");
+  await press("ControlOrMeta+z");
   assert.equal(await rows.count(), 3);
-  await press("Meta+Shift+z");
+  await press("ControlOrMeta+Shift+z");
   assert.equal(await rows.count(), 1);
-  await press("Meta+z");
+  await press("ControlOrMeta+z");
   await rows.last().focus();
   await press("End");
   await press("Enter");
   const paste = async (text) => {
     await page.evaluate((s) => navigator.clipboard.writeText(s), text);
-    await press("Meta+v");
+    await press("ControlOrMeta+v");
   };
   await paste("父节点\n  - [x] 子节点\n  - 子节点二\n末尾");
   assert.equal(await rows.count(), 7);
@@ -159,7 +159,7 @@ try {
   await press("Tab");
   await page.keyboard.insertText("中文");
   assert.equal(await active(), "abc\n  中文");
-  await press("Meta+Enter");
+  await press("ControlOrMeta+Enter");
   const client = await ctx.newCDPSession(page);
   await client.send("Input.imeSetComposition", {
     text: "pinyin",
@@ -190,7 +190,7 @@ try {
   await page.waitForSelector("dialog", { state: "detached" });
   await saved();
   assert.equal(await rows.last().inputValue(), "");
-  await press("Meta+z");
+  await press("ControlOrMeta+z");
   await saved();
   assert.equal(await rows.last().inputValue(), "拼音");
   const stale = await ctx.newPage();
@@ -322,7 +322,7 @@ try {
     await page.keyboard.insertText("连续输入");
     await saved();
     assert.equal(await active(), "连续输入");
-    await press("Meta+f");
+    await press("ControlOrMeta+f");
     console.log(
       "search ms",
       await page.evaluate(() => {

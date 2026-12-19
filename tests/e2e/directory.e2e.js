@@ -118,7 +118,7 @@ try {
   );
   await page.locator("aside .favorite .jump").first().click();
   assert.equal(await expandToggle.getAttribute("aria-expanded"), "false");
-  await page.keyboard.press("Meta+k");
+  await page.keyboard.press("ControlOrMeta+k");
   await page.locator("#search").fill("项目");
   assert.equal(
     await page.evaluate(() => document.documentElement.scrollWidth),

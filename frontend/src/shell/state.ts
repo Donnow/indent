@@ -121,7 +121,7 @@ export function createAppState(dom: Elements, navigation: Navigation) {
     dispose() {
       backups.dispose();
       clearTimeout(app.timer);
-
+      void session?.flush();
       app.list.dispose();
       app.navList.dispose();
     },
@@ -154,6 +154,7 @@ export function createAppState(dom: Elements, navigation: Navigation) {
     },
     async replaceRows(rows: OutlineNode[]) {
       validate(rows);
+      await session?.flush();
       if (app.failure || app.pending) return app.message("请先确认已保存");
       if (!confirm("将替换整个本地大纲。替换前会自动备份，可撤销。继续吗？"))
         return;

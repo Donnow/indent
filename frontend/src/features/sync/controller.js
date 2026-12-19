@@ -42,7 +42,7 @@ export async function syncController({
     if (!ready() || db.revision() !== rev)
       throw Object.assign(Error("编辑中，稍后再试"), { retry: true });
   }
-  function schedule(ms = 1000) {
+  function schedule(ms = 1200) {
     clearTimeout(timer);
     if (!link || !token || problem) return;
     if (!online()) {

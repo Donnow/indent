@@ -105,7 +105,9 @@ export function createEditor(
       "aria-label",
       note ? "备注" : code ? "代码" : title ? "页面标题" : "节点",
     );
+    if (title) e.placeholder = "未命名";
     const paint = () => {
+      preview.classList.toggle("placeholder", !e.value && (title || note));
       if (kind === "math") {
         preview.innerHTML = e.value
           ? formula(e.value, true)
@@ -121,7 +123,8 @@ export function createEditor(
         : !app.md
           ? esc(e.value)
           : inline(e.value);
-      if (!e.value && note) preview.textContent = "添加备注";
+      if (!e.value && title) preview.textContent = "未命名";
+      else if (!e.value && note) preview.textContent = "添加备注";
       if (e.value.endsWith("\n")) preview.append("\u200b");
     };
     paint();

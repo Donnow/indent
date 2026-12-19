@@ -130,8 +130,7 @@ article > .note {
 .bullet,
 .fold,
 .dots,
-.task,
-.task-switch {
+.task {
   width: 19px;
   height: 27px;
   flex: none;
@@ -232,20 +231,13 @@ h1 {
   width: 13px;
   height: 13px;
 }
-.task-switch {
-  position: absolute;
-  right: -28px;
-  width: 28px;
-  opacity: 0;
-  pointer-events: none;
+.preview.placeholder,
+.title textarea::placeholder {
+  color: var(--ink-subtle);
 }
-.task-switch svg {
-  width: 15px;
-}
-.row:is(:hover, :focus-within) .task-switch,
-.task-switch:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
+.title .preview.placeholder,
+.title textarea::placeholder {
+  font-weight: 500;
 }
 .tag {
   font-size: 0.88em;
@@ -493,9 +485,6 @@ a {
     line-height: 36px;
     padding-bottom: 12px;
     margin-bottom: 14px;
-  }
-  .task-switch {
-    display: none;
   }
   .row .dots {
     position: static;

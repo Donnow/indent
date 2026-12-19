@@ -101,7 +101,6 @@ export function createOperations(app: OperationState) {
         app.get(app.list.items[Math.max(0, selectionStart - 1)]?.id) ||
           app.here(),
       );
-    app.message(batch ? "已删除所选节点及其子节点" : "已删除", true);
   }
 
   function move(ids: string[], parentId: string, beforeId?: string) {

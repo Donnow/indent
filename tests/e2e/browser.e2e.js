@@ -59,6 +59,13 @@ try {
     "标题联动",
   );
   assert.equal(await active(), "标题联动");
+  await title.fill("");
+  await title.blur();
+  assert.equal(
+    await page.locator("article .title .preview").textContent(),
+    "未命名",
+  );
+  assert.equal(await title.getAttribute("placeholder"), "未命名");
   await title.fill("甲");
   await saved();
   await page.locator('[title="后退"]').click();
@@ -71,6 +78,7 @@ try {
   await page.locator(".row .dots").first().click();
   await page.locator("#pop button").filter({ hasText: "删除" }).click();
   await saved();
+  assert.equal(await page.locator("#toast").isVisible(), false);
   assert.equal(await rows.count(), 2);
   await press("Meta+z");
   await saved();
@@ -95,9 +103,11 @@ try {
   await press("Meta+z");
   assert.equal(await page.locator(".row.done .task").count(), 1);
   await press("Meta+Shift+z");
-  await rows.first().hover();
-  await page.locator(".task-switch").first().click();
+  assert.equal(await page.locator(".task-switch").count(), 0);
+  await page.locator(".row .dots").first().click();
+  await page.locator("#pop button").filter({ hasText: "转为待办事项" }).click();
   assert.equal(await taskCount(), 1);
+  await rows.first().focus();
   await press("Shift+ArrowDown");
   await press("Control+Shift+l");
   assert.equal(await taskCount(), 2);
@@ -111,7 +121,7 @@ try {
   assert.equal(await active(), "甲");
   await press("Backspace");
   assert.equal(await taskCount(), 0);
-  console.log("待办快捷键、完成后转换、撤销、行内按钮、批量切换与前缀通过");
+  console.log("待办快捷键、完成后转换、撤销、行菜单切换、批量切换与前缀通过");
   await rows.first().focus();
   await press("Shift+ArrowDown");
   await press("Meta+c");

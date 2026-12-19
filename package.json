@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "start": "npm start -w frontend",
+    "start:staging": "npm run start:staging -w frontend",
     "sync": "npm start -w backend",
+    "backup:sqlite": "node backend/src/node/backup.ts",
     "test": "npm test --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint frontend/src frontend/tests backend/src backend/tests shared/domain shared/protocol shared/tests tests frontend/vite.config.ts frontend/vitest.config.ts backend/vitest.config.ts",

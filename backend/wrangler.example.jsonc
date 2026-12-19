@@ -8,5 +8,33 @@
       "database_name": "outline",
       "database_id": "REPLACE_WITH_D1_ID"
     }
-  ]
+  ],
+  "env": {
+    "staging": {
+      "name": "indent-staging",
+      "vars": {
+        "APP_ENV": "staging"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "indent-staging",
+          "database_id": "REPLACE_WITH_STAGING_D1_ID"
+        }
+      ]
+    },
+    "production": {
+      "name": "indent-prod",
+      "vars": {
+        "APP_ENV": "production"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "indent-prod",
+          "database_id": "REPLACE_WITH_PROD_D1_ID"
+        }
+      ]
+    }
+  }
 }

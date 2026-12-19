@@ -1,0 +1,78 @@
+/* 一格 · Indent 视觉与配色单一真源 — 规范见 docs/brand/indent/palette.md */
+:root {
+  /* 布局尺寸与动效 */
+  --bar-height: 48px;
+  --directory-width: 252px;
+  --tray-inset: 8px;
+  --paper-radius: 10px;
+  --slide: 235ms cubic-bezier(0.22, 0.75, 0.25, 1);
+
+  /* 墨蓝托盘（外框与侧栏） */
+  --shell-bg: #19293a;
+  --shell-text: rgba(235, 241, 247, 0.84);
+  --shell-muted: rgba(196, 210, 224, 0.56);
+  --shell-icon: rgba(206, 219, 232, 0.68);
+  --shell-hover: rgba(255, 255, 255, 0.08);
+  --shell-selected-bg: rgba(255, 255, 255, 0.13);
+  --shell-selected-text: #fcf9f3;
+  --shell-divider: rgba(255, 255, 255, 0.09);
+  --shell-input-bg: rgba(255, 255, 255, 0.08);
+  --shell-input-border: rgba(255, 255, 255, 0.13);
+  --shell-indicator: #ff7654;
+  --shell-toggle-fill: rgba(255, 255, 255, 0.2);
+  --shell-danger: #ff968a;
+
+  /* 品牌标志色（浅底 / 深底） */
+  --mark-dot: #f15a39;
+  --mark-ink: #19293a;
+  --mark-dot-dark: #ff7654;
+  --mark-ink-dark: #fcf9f3;
+
+  /* 纯白纸卡与浅底表面 */
+  --surface-paper: #ffffff;
+  --surface-subtle: #f5f7fa;
+  --surface-row-focus: #f6f8fb;
+  --surface-hover: #eef1f5;
+  --surface-selected: #e8eff6;
+  --surface-active: #e6eef6;
+  --surface-mark: #fff0cc;
+  --surface-toast: #19293a;
+
+  /* 墨蓝派生文字层级（零黄偏） */
+  --ink-primary: #19293a;
+  --ink-body: #1f2f40;
+  --ink-secondary: #4c5c6c;
+  --ink-muted: #6e7c8a;
+  --ink-subtle: #9aa5b0;
+  --ink-done: #9ca6b0;
+  --ink-on-dark: #fcf9f3;
+
+  /* 线条、引导线与控件 */
+  --border-divider: #e8ecf1;
+  --border-strong: #d5dde6;
+  --border-guide: #e2e7ed;
+  --border-guide-focus: #7b96b0;
+  --border-checkbox: #94a1ae;
+  --bullet-default: #72808e;
+  --bullet-parent: #3c4d5e;
+  --bullet-ring: #e3e8ee;
+
+  /* 强调色与语义色 */
+  --accent-ink: #245785;
+  --accent-ink-focus: #5a82a8;
+  --accent-seal: #f15a39;
+  --accent-seal-dark: #ff7654;
+  --danger: #b8382c;
+
+  /* 阴影与遮罩 */
+  --paper-shadow: 0 4px 20px rgba(8, 16, 24, 0.28);
+  --shadow-pop: 0 6px 24px rgba(25, 41, 58, 0.14);
+  --shadow-dialog: 0 16px 80px rgba(15, 29, 44, 0.24);
+  --backdrop-dialog: rgba(25, 41, 58, 0.28);
+  --backdrop-drawer: rgba(12, 22, 33, 0.42);
+
+  /* 兼容别名 */
+  --divider: var(--border-divider);
+  --muted: var(--ink-muted);
+  --hover: var(--surface-hover);
+}

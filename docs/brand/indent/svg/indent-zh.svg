@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="363" height="98" viewBox="0 0 363 98" role="img">
+  <title>一格</title>
+<g transform="translate(0 0) scale(7)">
+  <rect width="3" height="3" fill="#F15A39"/>
+  <path fill="#19293A" d="M4 0H17V3H4Z M7 5.5H17v3H7Z M0 4H3V10.4Q3 11 3.6 11H17V14H3.25Q0 14 0 10.75Z"/>
+</g>
+<g transform="translate(161 0) scale(1)">
+  <g fill="#19293A">
+    <path d="M0 44H90V56H0Z"/>
+    <g transform="translate(101 0)">
+      <path d="M15 1H25V98H15Z M0 22H35V31.5H0Z"/>
+      <path d="M15 30H23Q19 57 4 77L-1 65Q11 49 15 30Z M24 34Q30 39 36 46L30 53Q26 47 21 42Z"/>
+      <path d="M55 0L66 2Q59 23 44 36L37 29Q49 18 55 0Z"/>
+      <path d="M56 8H94V16Q81 41 41 57L36 48.5Q68 37 81 17H56Z"/>
+      <path d="M56 16Q70 38 101 46L96 55.5Q64 46 49 23Z"/>
+      <path fill-rule="evenodd" d="M43 58H94V96H49Q43 96 43 90Z M53.5 67V85Q53.5 87 55.5 87H83.5V67Z"/>
+    </g>
+  </g>
+</g>
+</svg>

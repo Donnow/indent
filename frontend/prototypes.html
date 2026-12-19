@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Outline Grove · 三种工作区</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #dce1df;
+        font:
+          15px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          "PingFang SC",
+          sans-serif;
+      }
+      button,
+      input {
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        border-radius: 7px;
+      }
+      button:hover {
+        background: var(--hover);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+      }
+      svg {
+        width: 17px;
+        height: 17px;
+        flex: none;
+        vertical-align: middle;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      #app {
+        --bg: white;
+        --side: #f5f7f6;
+        --ink: #25332e;
+        --muted: #737f7a;
+        --line: #e6ebe8;
+        --accent: #237958;
+        --active: #dfefe7;
+        --hover: #839f9015;
+        --tag: #7252a4;
+        --tagbg: #f2ecfc;
+        background: var(--bg);
+        color: var(--ink);
+        height: 100dvh;
+        overflow: auto;
+        container-type: inline-size;
+        position: relative;
+      }
+      #app.paper {
+        --bg: #faf7ef;
+        --side: #f3efe4;
+        --ink: #353129;
+        --muted: #867e70;
+        --line: #ded8c9;
+        --accent: #ae4e2e;
+        --active: #f3e5d8;
+        --hover: #ab763413;
+        --tag: #846334;
+        --tagbg: #eee6d4;
+      }
+      #app.night {
+        color-scheme: dark;
+        --bg: #191b22;
+        --side: #14161c;
+        --ink: #e3e5ec;
+        --muted: #969cac;
+        --line: #30333f;
+        --accent: #b5abff;
+        --active: #322f4a;
+        --hover: #9297c812;
+        --tag: #c7b3ff;
+        --tagbg: #38304c;
+      }
+      body.phone #app {
+        max-width: 390px;
+        margin: auto;
+        box-shadow: 0 0 45px #1b292630;
+      }
+      #dock {
+        position: fixed;
+        bottom: 17px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10;
+        background: #252928;
+        color: #c1c7c4;
+        display: flex;
+        gap: 3px;
+        padding: 5px;
+        border-radius: 14px;
+        box-shadow: 0 7px 24px #13192032;
+        border: 1px solid #ffffff20;
+        white-space: nowrap;
+        font-size: 13px;
+      }
+      #dock button {
+        padding: 8px 14px;
+        border-radius: 9px;
+      }
+      #dock button:hover {
+        background: #ffffff15;
+      }
+      #dock .on {
+        background: #fff;
+        color: #242825;
+        font-weight: 600;
+      }
+      #dock i {
+        font:
+          11px ui-monospace,
+          monospace;
+        opacity: 0.65;
+      }
+      #dock .device {
+        border-left: 1px solid #ffffff26;
+        border-radius: 0;
+        padding: 0 11px;
+        margin: 4px;
+      }
+      .layout {
+        display: flex;
+        min-height: 100%;
+      }
+      aside {
+        width: 235px;
+        flex: none;
+        background: var(--side);
+        padding: 0 14px;
+        border-right: 1px solid var(--line);
+        position: sticky;
+        top: 0;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        overflow: auto;
+        font-size: 14px;
+        z-index: 4;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 17px;
+        font-weight: 650;
+        letter-spacing: -0.5px;
+        height: 75px;
+        flex: none;
+        padding: 0 10px;
+      }
+      .mark {
+        width: 29px;
+        height: 29px;
+        color: var(--accent);
+      }
+      .brand button {
+        margin-left: auto;
+        color: var(--muted);
+        padding: 4px;
+      }
+      .nav {
+        width: 100%;
+        justify-content: flex-start;
+        text-align: left;
+        padding: 8px 11px;
+        gap: 11px;
+        margin: 1px 0;
+        min-height: 36px;
+        line-height: 1.4;
+      }
+      .nav svg {
+        color: var(--muted);
+      }
+      .nav.active,
+      .selected {
+        color: var(--accent);
+        background: var(--active);
+        font-weight: 550;
+      }
+      .nav.active svg {
+        color: inherit;
+      }
+      .nav span {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .nav small {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      .nav.sub {
+        padding-left: 32px;
+      }
+      .label {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        margin: 27px 10px 8px;
+        font-weight: 550;
+      }
+      .foot {
+        margin-top: auto;
+        padding: 22px 9px;
+        display: flex;
+        align-items: center;
+        color: var(--muted);
+        gap: 8px;
+        font-size: 12px;
+      }
+      main {
+        flex: 1;
+        min-width: 0;
+      }
+      header,
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      header {
+        padding: 0 28px;
+        height: 60px;
+        border-bottom: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 13px;
+      }
+      header button,
+      .tool {
+        padding: 7px;
+      }
+      header b {
+        color: var(--ink);
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .spacer {
+        flex: 1;
+      }
+      .status {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 12px;
+      }
+      .status:before {
+        content: "";
+        background: var(--accent);
+        border-radius: 50%;
+        width: 6px;
+        height: 6px;
+      }
+      article {
+        max-width: 810px;
+        margin: 0 auto;
+        padding: 46px 48px 105px;
+      }
+      h1 {
+        font-size: 32px;
+        line-height: 1.35;
+        letter-spacing: -0.04em;
+        font-weight: 670;
+      }
+      .heading {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 26px;
+      }
+      .primary {
+        font-size: 13px;
+        padding: 8px 14px;
+        background: var(--accent);
+        color: var(--bg);
+        font-weight: 550;
+      }
+      .primary:hover {
+        background: var(--accent);
+        filter: brightness(1.1);
+      }
+      .group {
+        margin-bottom: 20px;
+      }
+      .groupTitle {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 36px;
+        margin: 0 0 5px;
+        font-size: 17px;
+        font-weight: 620;
+      }
+      .groupTitle > svg {
+        color: var(--accent);
+        width: 20px;
+        height: 20px;
+      }
+      .groupTitle .fold {
+        margin-left: -26px;
+      }
+      .groupTitle small {
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .row {
+        display: flex;
+        align-items: flex-start;
+        min-height: 34px;
+        padding: 4px 6px 4px 2px;
+        border-radius: 6px;
+        gap: 7px;
+        position: relative;
+      }
+      .row:hover,
+      .row:focus-within {
+        background: var(--hover);
+      }
+      .row:focus-within:before {
+        content: "";
+        position: absolute;
+        left: -17px;
+        height: 100%;
+        width: 2px;
+        background: var(--accent);
+        top: 0;
+      }
+      .branch {
+        margin-left: 9px;
+        padding-left: 16px;
+        border-left: 1px solid var(--line);
+      }
+      .branch:focus-within {
+        border-color: var(--accent);
+      }
+      .branch .branch {
+        margin-left: 33px;
+      }
+      .fold,
+      .dot,
+      .check {
+        width: 20px;
+        height: 26px;
+        flex: none;
+        color: var(--muted);
+      }
+      .fold svg {
+        width: 14px;
+      }
+      .dot:before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        background: currentColor;
+        border-radius: 50%;
+      }
+      .dot.closed:before {
+        box-shadow: 0 0 0 4px var(--line);
+      }
+      .check {
+        color: var(--muted);
+      }
+      .check.done {
+        color: var(--accent);
+      }
+      .check svg {
+        height: 19px;
+        width: 19px;
+      }
+      .done + .text {
+        color: var(--muted);
+        text-decoration: line-through;
+      }
+      .text {
+        line-height: 26px;
+        outline: none;
+        overflow-wrap: anywhere;
+        min-width: 1em;
+        cursor: text;
+      }
+      .text:empty:before {
+        content: "输入新条目…";
+        color: var(--muted);
+      }
+      .note {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0 0 6px 56px;
+      }
+      .tag {
+        font-size: 12px;
+        color: var(--tag);
+        background: var(--tagbg);
+        padding: 0 7px;
+        line-height: 21px;
+        margin-top: 3px;
+        border-radius: 5px;
+        white-space: nowrap;
+      }
+      .tag.work {
+        background: var(--active);
+        color: var(--accent);
+      }
+      .tag.next {
+        background: #d595201c;
+        color: #b48132;
+      }
+      .count {
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 26px;
+        margin-left: 3px;
+      }
+      .zoom {
+        opacity: 0;
+        margin-left: auto;
+        color: var(--muted);
+        padding: 4px;
+      }
+      .row:hover .zoom,
+      .row:focus-within .zoom {
+        opacity: 1;
+      }
+      .progress {
+        height: 4px;
+        width: 66px;
+        border-radius: 4px;
+        background: var(--line);
+        overflow: hidden;
+      }
+      .progress i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .paper header {
+        height: 70px;
+        padding: 0 max(5vw, 30px);
+        border: none;
+      }
+      .paper .brand {
+        color: var(--ink);
+        font:
+          bold 21px Georgia,
+          serif;
+        padding: 0;
+      }
+      .paper article {
+        max-width: 1150px;
+        padding-top: 12px;
+      }
+      .land {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 68%;
+        height: 100%;
+        pointer-events: none;
+      }
+      .cover {
+        height: 184px;
+        position: relative;
+        border-bottom: 1px solid var(--ink);
+        margin-bottom: 28px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 11px;
+      }
+      .paper h1,
+      .paper .groupTitle {
+        font-family: "Songti SC", "STSong", serif;
+      }
+      .paper h1 {
+        font-size: 43px;
+        letter-spacing: 0.06em;
+        z-index: 1;
+      }
+      .kicker {
+        font:
+          12px/1.5 ui-monospace,
+          monospace;
+        letter-spacing: 0.16em;
+        color: var(--accent);
+        z-index: 1;
+      }
+      .paper .columns {
+        display: grid;
+        grid-template-columns: 42% 1fr;
+        gap: 7%;
+      }
+      .paper .groupTitle {
+        font-size: 22px;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 9px;
+        margin-bottom: 11px;
+      }
+      .paper .groupTitle em {
+        font: italic 18px Georgia;
+        color: var(--accent);
+        margin-right: 4px;
+      }
+      .paper .group {
+        margin-bottom: 30px;
+      }
+      .paper .branch {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      .paper .branch .branch {
+        margin-left: 36px;
+        padding-left: 12px;
+        border-left: 1px solid var(--line);
+      }
+      .paper .row {
+        min-height: 39px;
+      }
+      .paper .text {
+        font-size: 16px;
+      }
+      .paper .tag {
+        background: transparent;
+        color: var(--accent);
+      }
+      .paper .note {
+        margin-left: 54px;
+      }
+      .paper .row:focus-within:before {
+        left: -6px;
+      }
+      .night aside {
+        width: 213px;
+      }
+      .night header {
+        height: 54px;
+      }
+      .night article {
+        max-width: 1250px;
+        padding: 34px 4% 104px;
+      }
+      .night .columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 268px;
+        gap: 5%;
+      }
+      .night .group {
+        margin-left: 22px;
+        margin-bottom: 13px;
+      }
+      .night .groupTitle {
+        font-size: 15px;
+        min-height: 30px;
+      }
+      .night .groupTitle > svg {
+        width: 17px;
+      }
+      .night .row {
+        min-height: 30px;
+        padding-block: 2px;
+        font-size: 14px;
+      }
+      .night .heading {
+        padding-bottom: 22px;
+        border-bottom: 1px solid var(--line);
+      }
+      .night h1 {
+        font-size: 26px;
+      }
+      .night .check.done {
+        color: #61d8b0;
+      }
+      .night .tag.work {
+        background: #1f3b37;
+        color: #75d7bc;
+      }
+      .night .tag.next {
+        color: #edbc70;
+      }
+      .night .row.chosen {
+        box-shadow: inset 2px 0 var(--accent);
+        background: var(--active);
+      }
+      .night .nav {
+        font-size: 13px;
+      }
+      .night .note {
+        font-size: 12px;
+      }
+      .inspector {
+        align-self: start;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: #20232c;
+        padding: 20px;
+        position: sticky;
+        top: 24px;
+        font-size: 13px;
+      }
+      .inspector h2 {
+        font-size: 19px;
+        margin: 16px 0 6px;
+        overflow-wrap: anywhere;
+      }
+      .inspector p {
+        color: var(--muted);
+        line-height: 1.7;
+      }
+      .inspector .bar {
+        color: var(--muted);
+        padding: 6px 0;
+      }
+      .inspector hr {
+        border: 0;
+        border-top: 1px solid var(--line);
+        margin: 18px 0;
+      }
+      .inspector .nav {
+        padding-left: 0;
+        gap: 6px;
+        font-size: 13px;
+      }
+      .inspector .nav svg {
+        width: 14px;
+      }
+      .inspector .primary {
+        width: 100%;
+        margin-top: 13px;
+      }
+      .inspector .kicker {
+        font-size: 11px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .find {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 1px solid var(--accent);
+        padding: 7px 12px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+      }
+      .find input {
+        background: none;
+        border: 0;
+        outline: none;
+        width: 100%;
+        font-size: 16px;
+      }
+      .empty {
+        padding: 20px;
+        color: var(--muted);
+      }
+      .scrim {
+        display: none;
+      }
+      .mobile {
+        display: none;
+      }
+      @container (max-width:1000px) {
+        .night .columns {
+          display: block;
+        }
+        .inspector {
+          display: none;
+        }
+        aside,
+        .night aside {
+          width: 200px;
+        }
+        .paper article {
+          padding-inline: 38px;
+        }
+        .paper .columns {
+          gap: 4%;
+        }
+      }
+      @container (max-width:760px) {
+        aside,
+        .night aside {
+          display: none;
+        }
+        .mobile {
+          display: flex;
+        }
+        .desktop {
+          display: none !important;
+        }
+        .layout.drawer aside {
+          display: flex;
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 260px;
+          box-shadow: 8px 0 45px #0002;
+          padding-bottom: 70px;
+        }
+        .drawer .scrim {
+          display: block;
+          position: absolute;
+          inset: 0;
+          background: #0004;
+          z-index: 3;
+          height: 100dvh;
+        }
+        header,
+        .paper header {
+          height: 54px;
+          padding: 0 12px;
+          gap: 4px;
+        }
+        .paper .brand {
+          font-size: 17px;
+        }
+        .paper .brand svg {
+          width: 24px;
+        }
+        article,
+        .night article,
+        .paper article {
+          padding: 28px 18px 100px 34px;
+        }
+        .paper article {
+          padding-left: 22px;
+        }
+        .heading {
+          margin-bottom: 20px;
+        }
+        .heading h1 {
+          font-size: 26px;
+        }
+        .primary {
+          padding: 7px 10px;
+        }
+        .paper .columns {
+          display: flex;
+          flex-direction: column;
+        }
+        .paper .columns > div {
+          display: contents;
+        }
+        .paper .group {
+          order: var(--order);
+        }
+        .paper .groupTitle .fold {
+          margin-left: -12px;
+        }
+        .cover {
+          height: 130px;
+          margin: 0 0 24px;
+        }
+        .paper h1 {
+          font-size: 30px;
+        }
+        .land {
+          width: 60%;
+          height: 75%;
+        }
+        .paper .kicker {
+          font-size: 10px;
+        }
+        .branch {
+          padding-left: 9px;
+        }
+        .branch .branch {
+          margin-left: 24px;
+        }
+        .row,
+        .night .row {
+          min-height: 39px;
+          align-items: flex-start;
+          padding-block: 6px;
+          gap: 4px;
+        }
+        .row:focus-within:before {
+          left: -10px;
+        }
+        .zoom {
+          display: none;
+        }
+        .night .group {
+          margin-left: 0;
+        }
+        .note,
+        .paper .note {
+          margin-left: 50px;
+        }
+        .check,
+        .fold,
+        .dot {
+          width: 22px;
+        }
+        .check svg {
+          width: 20px;
+          height: 20px;
+        }
+        .tag {
+          padding: 0 4px;
+        }
+        .text {
+          font-size: 15px;
+        }
+        .status {
+          display: none;
+        }
+        .group {
+          margin-bottom: 18px;
+        }
+      }
+      @media (max-width: 600px) {
+        #dock button {
+          padding: 8px 11px;
+        }
+        #dock .device {
+          display: none;
+        }
+        #dock {
+          bottom: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="dock"></div>
+    <script>
+      const app = document.getElementById("app"),
+        dock = document.getElementById("dock");
+      const paths = {
+        leaf: "M12 21V10M12 14C3 14 3 5 3 5Q12 5 12 14ZM12 10Q12 2 21 2Q21 10 12 10ZM12 19Q12 12 21 12Q21 19 12 19Z",
+        search: "M17 17l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
+        clock: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2",
+        inbox: "M3 13l3-9h12l3 9v7H3zM3 13h5l2 3h4l2-3h5",
+        panel: "M3 4h18v16H3zM9 4v16",
+        grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+        sun: "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+        folder: "M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z",
+        books: "M4 4v16m5-16v16m5-15 5 14M2 7h4m1 10h4",
+        archive: "M3 4h18v4H3zM5 8v12h14V8m-9 4h4",
+        next: "M9 6l6 6-6 6",
+        down: "M6 9l6 6 6-6",
+        back: "M15 6l-6 6 6 6",
+        plus: "M5 12h14M12 5v14",
+        close: "M5 5l14 14M19 5 5 19",
+        star: "M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z",
+        focus: "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M9 12h6",
+        arrow: "M5 19 19 5M6 5h13v13",
+        box: "M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3z",
+        tick: "M5 12l5 5L19 7",
+        filter: "M3 6h18M6 12h12M9 18h6",
+        phone: "M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M11 19h2",
+        desktop: "M2 3h20v14H2zM12 17v4M7 21h10",
+        layers: "M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5",
+        pin: "M9 3h10l-2 3v5l3 4H6l3-4V6L7 3zM13 15v7",
+        calendar: "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18",
+      };
+      function icon(name, cls = "") {
+        return `<svg aria-hidden="true" class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+      }
+      function button(action, name, title, cls = "") {
+        return `<button data-act="${action}" title="${title}" aria-label="${title}" class="${cls}">${icon(name)}</button>`;
+      }
+      const esc = (s) =>
+        String(s)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      const nodes = new Map();
+      let id = 0;
+      function node(label, children = [], extra = {}) {
+        const n = { id: ++id, label, children, ...extra };
+        nodes.set(n.id, n);
+        for (const child of children) child.parent = n;
+        return n;
+      }
+      const folder = (label, ...items) =>
+        node(
+          label,
+          items.map((s) => node(s)),
+          { fold: true },
+        );
+      const today = node(
+        "今天",
+        [
+          "检查首页线框图",
+          "向团队同步项目进度",
+          "去冲印店取胶卷",
+          "订火车票",
+        ].map((s, i) =>
+          node(s, [], { task: true, done: i === 3, tag: ["设计", "工作"][i] }),
+        ),
+        { icon: "sun" },
+      );
+      const site = node(
+        "网站改版",
+        [
+          node("收集灵感，制作情绪板"),
+          node("画出网站导航流程"),
+          node("制作可交互原型", [], { tag: "下一步" }),
+        ],
+        { note: "让访客更容易了解工作室，浏览精选作品。" },
+      );
+      const projects = node(
+        "项目",
+        [
+          site,
+          folder("《田野笔记》通讯", "起草十二月刊", "挑选封面照片"),
+          folder("京都旅行", "住宿备选", "咖啡馆", "列车时刻表"),
+        ],
+        { icon: "folder" },
+      );
+      const books = node(
+        "资料库",
+        [
+          folder("阅读清单", "《创意行为》", "《观看之道》"),
+          folder("设计灵感", "字体与排版", "杂志版式"),
+          folder("工具与链接", "配色方案", "图标集"),
+        ],
+        { icon: "books" },
+      );
+      const archive = node("归档", [node("往期项目"), node("十一月笔记")], {
+        fold: true,
+        icon: "archive",
+      });
+      const root = node("我的工作区", [today, projects, books, archive], {
+        icon: "grid",
+      });
+      let theme,
+        scope = root,
+        selected = site,
+        filter = false,
+        searching = false,
+        query = "",
+        hideSide = false,
+        drawer = false,
+        phone = false;
+      const names = ["林间", "纸页", "夜航"],
+        themes = ["green", "paper", "night"],
+        stars = new Set([today, site, books.children[0]]);
+      const date = new Date(),
+        dateLabel = date.toLocaleDateString("zh-CN", {
+          month: "long",
+          day: "numeric",
+          weekday: "long",
+        });
+      function landscape() {
+        let seed = 72;
+        function rand() {
+          seed = (seed * 16807) % 2147483647;
+          return seed / 2147483647;
+        }
+        let drawing = '<circle cx="448" cy="62" r="32" fill="#d87552"/>';
+        for (let k = 0; k < 4; k++) {
+          const points = [];
+          let forest = "";
+          for (let x = 0; x <= 660; x += 2) {
+            const y = Math.min(
+              186,
+              182 -
+                x * 0.115 +
+                Math.sin(x / 64 + k * 1.7) * 17 +
+                Math.cos(x / 35 + k * 0.8) * 7 -
+                39 +
+                k * 17 +
+                (rand() - 0.5) * 4 +
+                Math.max(0, 180 - x) * 0.33,
+            );
+            points.push(x + "," + y);
+            if (k > 0 && rand() < 0.68 && y < 182) {
+              let h = (4 + rand() * k * k * 3.5) * (x / 700 + 0.35);
+              forest += `<path transform="translate(${x} ${y + 3}) scale(${h / 25})" d="M0 -25L-3 -15 -1 -16 -5 -9 -2 -10 -7 -2 -1 -4 -1 2 1 2 1 -4 6 -2 3 -10 5 -9 1 -16 3 -15Z"/>`;
+            }
+          }
+          drawing += `<g fill="${["#dedcc9", "#b3bda9", "#829887", "#3e6056"][k]}"><polygon points="0,190 ${points.join(" ")} 660,190"/>${forest}</g>`;
+        }
+        return `<svg class="land" viewBox="0 0 660 184" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${drawing}<path d="M302 45q6-2 11 4 2-7 10-7m14-13q5 0 8 4 3-5 8-5m-12 27q4 0 6 3 3-4 7-4" fill="none" stroke="#5a6659" stroke-width="1.6"/></svg>`;
+      }
+      const art = landscape();
+      const brand = `<div class="brand">${icon("leaf", "mark")}Outline Grove</div>`;
+      function nav(n, sub = false) {
+        return `<button class="nav ${scope === n ? "active" : ""} ${sub ? "sub" : ""}" data-act="go:${n.id}">${icon(n.icon || "folder")}<span>${esc(n.label)}</span>${sub ? `<small>${n.children.length}</small>` : ""}</button>`;
+      }
+      function sidebar() {
+        return `<aside>${brand}
+<button data-act="search" class="nav">${icon("search")}搜索笔记<small>⌘ K</small></button>
+<button data-act="filter" class="nav ${filter ? "active" : ""}">${icon("filter")}${filter ? "显示已完成" : "隐藏已完成"}</button>
+<div class="label">工作空间</div>${nav(root)}${root.children.map((n) => nav(n, true)).join("")}
+<div class="label">收藏夹</div>${[...stars].map((n) => nav(n)).join("") || '<div class="muted nav">暂无收藏</div>'}
+<div class="foot">${icon("layers")}原型预览 · 仅临时编辑</div></aside>`;
+      }
+      function row(n) {
+        if (filter && n.done) return "";
+        const has = n.children.length,
+          open = has && (!n.fold || query),
+          fold = has
+            ? button(
+                "fold:" + n.id,
+                open ? "down" : "next",
+                open ? "折叠" : "展开",
+              )
+            : "";
+        return `<div class="row ${theme === 2 && n === selected ? "chosen" : ""}" data-id="${n.id}">${fold}
+${n.task ? `<button aria-label="切换完成状态" class="check ${n.done ? "done" : ""}" data-act="check:${n.id}">${icon(n.done ? "tick" : "box")}</button>` : `<button data-act="select:${n.id}" title="${theme === 2 ? "查看节点详情" : "进入节点"}" class="dot ${has && !open ? "closed" : ""}"></button>`}
+<span class="text" contenteditable="plaintext-only" spellcheck="false" data-edit="${n.id}">${esc(n.label)}</span>
+${n.tag ? `<button class="tag ${n.tag === "工作" ? "work" : n.tag === "下一步" ? "next" : ""}" data-act="tag:${n.id}">#${n.tag}</button>` : ""}
+${has && !open ? `<span class="count">${has}</span>` : ""}${button("go:" + n.id, "arrow", "进入节点", "zoom")}</div>
+${n.note ? `<div class="note">${n.note}</div>` : ""}${open ? `<div class="branch">${n.children.map(row).join("")}</div>` : ""}`;
+      }
+      function group(n) {
+        const index = root.children.indexOf(n),
+          tasks = n.children.filter((c) => c.task),
+          done = tasks.filter((c) => c.done).length;
+        return `<section class="group" style="--order:${index}"><div class="groupTitle">${button("fold:" + n.id, n.fold ? "next" : "down", n.fold ? "展开" : "折叠", "fold")}
+${theme === 1 ? `<em>0${index + 1}.</em>` : icon(n.icon || "folder")}<button data-act="go:${n.id}">${esc(n.label)}</button>
+${tasks.length ? `<small>${done} / ${tasks.length}</small><div class="progress"><i style="width:${(done / tasks.length) * 100}%"></i></div>` : `<small>${n.children.length}</small>`}
+<div class="spacer"></div>${button("add:" + n.id, "plus", "添加条目", "tool muted")}</div>
+${n.fold ? "" : `<div class="branch">${n.children.map(row).join("")}</div>`}</section>`;
+      }
+      function inspector() {
+        const n = selected;
+        return `<div class="inspector"><div class="kicker">${icon("focus")}节点详情</div>
+<h2>${esc(n.label)}</h2><p>${n.note || n.parent?.label || "我的工作区"}</p><hr>
+<div class="bar">所在位置<div class="spacer"></div><button data-act="go:${n.parent?.id || root.id}">${esc(n.parent?.label || "首页")} ${icon("next")}</button></div>
+<div class="bar">子节点<div class="spacer"></div>${n.children.length}</div>
+<div class="bar">收藏<div class="spacer"></div>${button("star:" + n.id, "star", stars.has(n) ? "取消收藏" : "收藏", stars.has(n) ? "selected tool" : "tool")}</div>
+<hr>${n.children.map((c) => `<button data-act="select:${c.id}" class="nav">${icon("next")}<span>${esc(c.label)}</span></button>`).join("")}
+<button class="primary" data-act="go:${n.id}">进入节点 ${icon("arrow")}</button></div>`;
+      }
+      function render() {
+        theme = Math.max(0, themes.indexOf(location.hash.slice(1)));
+        app.className = themes[theme];
+        document.body.classList.toggle("phone", phone);
+        const paper = theme === 1,
+          night = theme === 2,
+          side = !hideSide && !paper;
+        const head = `<header>${button("panel", "panel", "切换侧栏", paper ? "mobile" : "")}${paper ? brand : `${button("back", "back", "返回上级", "desktop")}<button data-act="home">首页</button>${icon("next")}<b>${esc(scope.label)}</b>`}
+<div class="spacer"></div>${
+          paper
+            ? `<button class="desktop" data-act="home">工作区</button>${root.children
+                .slice(0, 3)
+                .map(
+                  (n) =>
+                    `<button data-act="go:${n.id}" class="desktop">${esc(n.label)}</button>`,
+                )
+                .join("")}<div class="spacer desktop"></div>`
+            : '<span class="status">临时预览</span>'
+        }
+${button("search", "search", "搜索")}${button("filter", "filter", filter ? "显示已完成" : "隐藏已完成", filter ? "selected" : "")}${button("star:" + scope.id, "star", stars.has(scope) ? "取消收藏" : "收藏", stars.has(scope) ? "selected" : "")}</header>`;
+        const title = paper
+          ? `<div class="cover">${art}<div class="kicker">GROVE &nbsp; / &nbsp; ${dateLabel}</div><h1>${esc(scope.label)}</h1></div>`
+          : `<div class="heading"><h1>${esc(scope.label)}</h1><div class="spacer"></div><button data-act="add:${scope === root ? today.id : scope.id}" class="primary">${icon("plus")}${scope === root ? "新待办" : "新条目"}</button></div>`;
+        const find = searching
+          ? `<div class="find">${icon("search")}<input id="query" placeholder="搜索所有笔记或标签" value="${esc(query)}">${button("search", "close", "关闭搜索")}</div>`
+          : "";
+        let content;
+        if (query)
+          content =
+            [...nodes.values()]
+              .filter(
+                (n) =>
+                  n !== root &&
+                  (n.label + " #" + (n.tag || ""))
+                    .toLowerCase()
+                    .includes(query.toLowerCase()) &&
+                  !(filter && n.done),
+              )
+              .map(
+                (n) =>
+                  `<button class="nav" data-act="go:${n.id}">${icon("arrow")}${esc(n.label)}<small>${esc(n.parent.label)}</small></button>`,
+              )
+              .join("") || '<div class="empty">没有匹配的笔记</div>';
+        else if (scope === root)
+          content = paper
+            ? `<div class="columns"><div>${group(today)}${group(books)}</div><div>${group(projects)}${group(archive)}</div></div>`
+            : root.children.map(group).join("");
+        else
+          content = `<div class="bar" style="margin-bottom:18px">${button("back", "back", "返回上级", "tool")}<button data-act="back" class="muted">${esc(scope.parent.label)}</button><div class="spacer"></div>${button("add:" + scope.id, "plus", "新条目", "tool")}</div>${scope.note ? `<p class="muted">${scope.note}</p>` : ""}${scope.children.map(row).join("") || '<div class="empty">还没有子节点</div>'}`;
+        app.innerHTML = `<div class="layout ${drawer ? "drawer" : ""}">${side || drawer ? sidebar() : ""}<div class="scrim" data-act="panel"></div><main>${head}<article>${title}${find}${night ? `<div class="columns"><div>${content}</div>${inspector()}</div>` : content}</article></main></div>`;
+        dock.innerHTML =
+          names
+            .map(
+              (name, i) =>
+                `<button data-act="theme:${i}" class="${i === theme ? "on" : ""}"><i>0${i + 1}</i>${name}</button>`,
+            )
+            .join("") +
+          button(
+            "phone",
+            phone ? "desktop" : "phone",
+            "切换手机与桌面预览",
+            "device",
+          );
+      }
+      function focusSearch() {
+        const input = document.querySelector("#query");
+        if (input) {
+          input.focus();
+          input.setSelectionRange(query.length, query.length);
+        }
+      }
+      document.addEventListener("click", (event) => {
+        const control = event.target.closest("[data-act]");
+        if (!control) return;
+        const [act, key] = control.dataset.act.split(":"),
+          n = nodes.get(Number(key));
+        let edit;
+        if (act === "theme") {
+          location.hash = themes[key];
+          return;
+        }
+        if (act === "phone") {
+          phone = !phone;
+          drawer = false;
+        }
+        if (act === "panel") {
+          if (app.clientWidth <= 760) {
+            drawer = !drawer;
+            app.scrollTop = 0;
+          } else hideSide = !hideSide;
+        }
+        if (act === "filter") filter = !filter;
+        if (act === "star") {
+          if (stars.has(n)) stars.delete(n);
+          else stars.add(n);
+        }
+        if (act === "fold") n.fold = !n.fold;
+        if (act === "check") n.done = !n.done;
+        if (act === "select" && theme === 2 && app.clientWidth > 1000)
+          selected = n;
+        else if (["select", "go", "back", "home"].includes(act)) {
+          scope =
+            act === "home" ? root : act === "back" ? scope.parent || root : n;
+          selected = scope === root ? site : scope;
+          query = "";
+          searching = drawer = false;
+          app.scrollTop = 0;
+        }
+        if (act === "tag" || act === "search") {
+          searching = act === "tag" || !searching;
+          query = act === "tag" ? "#" + n.tag : "";
+          drawer = false;
+          app.scrollTop = 0;
+        }
+        if (act === "add") {
+          edit = node("", [], { task: n === today });
+          edit.parent = n;
+          n.children.push(edit);
+          n.fold = false;
+          query = "";
+          searching = false;
+        }
+        render();
+        if (searching) focusSearch();
+        if (edit) app.querySelector('[data-edit="' + edit.id + '"]').focus();
+      });
+      app.addEventListener("compositionend", (e) => {
+        if (e.target.id === "query") {
+          query = e.target.value;
+          render();
+          focusSearch();
+        }
+      });
+      app.addEventListener("input", (e) => {
+        if (e.target.id === "query") {
+          if (e.isComposing) return;
+          query = e.target.value;
+          render();
+          focusSearch();
+        } else if (e.target.dataset.edit) {
+          const n = nodes.get(+e.target.dataset.edit);
+          n.label = e.target.textContent;
+          if (n === selected && app.querySelector(".inspector h2"))
+            app.querySelector(".inspector h2").textContent = n.label;
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.isComposing) return;
+        if (e.key === "Enter" && e.target.dataset.edit) {
+          e.preventDefault();
+          e.target.blur();
+        }
+        if (e.key === "Escape") {
+          searching = false;
+          drawer = false;
+          query = "";
+          render();
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          searching = true;
+          drawer = false;
+          render();
+          focusSearch();
+        }
+      });
+      window.addEventListener("hashchange", () => {
+        drawer = false;
+        render();
+        app.scrollTop = 0;
+      });
+      render();
+    </script>
+  </body>
+</html>

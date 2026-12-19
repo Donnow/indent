@@ -2,6 +2,28 @@ import ts from "typescript-eslint";
 import js from "@eslint/js";
 import globals from "globals";
 
+const features = ["editor", "outline", "sync", "backup"];
+const backendForbidden = ["frontend", "solid-js", "vite"];
+const frontendForbidden = ["backend", "node", "hono", "wrangler"];
+function boundary(folder, forbidden) {
+  return {
+    files: [folder + "/**/*.{js,ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(?:^|/)(?:" + forbidden.join("|") + ")(?:/|:|$)",
+              message: "请检查模块依赖方向，见 docs/engineering.md",
+            },
+          ],
+        },
+      ],
+      "no-restricted-syntax": ["error", "ImportExpression"],
+    },
+  };
+}
 export default [
   {
     ignores: ["dist/**", "node_modules/**", "vendor/**"],
@@ -28,7 +50,7 @@ export default [
     },
   },
   {
-    files: ["shared/**/*.{js,ts}"],
+    files: ["shared/{domain,protocol}/**/*.{js,ts}"],
     languageOptions: { globals: { crypto: "readonly" } },
     rules: {
       "no-restricted-imports": [
@@ -37,7 +59,7 @@ export default [
           patterns: [
             {
               regex: "^(?![.]/[^/]+[.](js|ts)$)",
-              allowTypeImports: true,
+
               message: "共享模块只允许导入本目录中的模块",
             },
           ],
@@ -46,18 +68,29 @@ export default [
       "no-restricted-syntax": ["error", "ImportExpression"],
     },
   },
+  boundary("backend/src", backendForbidden),
+  boundary("backend/src/{sync,http}", [
+    ...backendForbidden,
+    "node",
+    "worker[.]ts",
+    "hono",
+    "storage/repository[.]ts",
+  ]),
+  boundary("frontend/src", frontendForbidden),
+  boundary("frontend/src/{ui,rendering,document,infrastructure}", [
+    ...frontendForbidden,
+    "features",
+    "shell",
+  ]),
+  ...features.map((name) =>
+    boundary("frontend/src/features/" + name, [
+      ...frontendForbidden,
+      "shell",
+      ...features.filter((other) => other !== name),
+    ]),
+  ),
   {
-    files: ["server/**/*.{js,ts}"],
-    rules: { "no-restricted-imports": ["error", { patterns: ["**/src/**"] }] },
-  },
-  {
-    files: ["src/**/*.{js,ts,tsx}"],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: ["**/server/**"] }],
-    },
-  },
-  {
-    files: ["src/**/*.js"],
+    files: ["frontend/src/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
@@ -78,7 +111,7 @@ export default [
     },
   },
   {
-    files: ["server/**/*.js", "scripts/**/*.js"],
+    files: ["backend/src/**/*.js", "scripts/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
@@ -99,7 +132,7 @@ export default [
     },
   },
   {
-    files: ["tests/**/*.js"],
+    files: ["tests/**/*.js", "*/tests/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

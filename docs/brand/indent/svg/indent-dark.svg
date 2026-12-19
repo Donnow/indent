@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="280" viewBox="0 0 17 14" role="img">
+  <title>一格 · Indent</title>
+  <rect width="3" height="3" fill="#FF7654"/>
+  <path fill="#FCF9F3" d="M4 0H17V3H4Z M7 5.5H17v3H7Z M0 4H3V10.4Q3 11 3.6 11H17V14H3.25Q0 14 0 10.75Z"/>
+</svg>

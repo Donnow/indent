@@ -4,16 +4,17 @@ let server;
 if (!process.env.URL) {
   const config = { host: "127.0.0.1", port: 0, strictPort: false };
   server = production
-    ? await preview({ preview: config })
-    : await createServer({ server: config });
+    ? await preview({ root: "frontend", preview: config })
+    : await createServer({ root: "frontend", server: config });
   if (!production) await server.listen();
   process.env.URL =
     "http://127.0.0.1:" + server.httpServer.address().port + "/";
 }
 try {
-  await import("./browser.js");
-  await import("./blocks.js");
-  await import("./devices.js");
+  await import("./e2e/browser.e2e.js");
+  await import("./e2e/directory.e2e.js");
+  await import("./e2e/blocks.e2e.js");
+  await import("./e2e/devices.e2e.js");
 } finally {
   await server?.close();
 }

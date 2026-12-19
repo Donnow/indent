@@ -5,6 +5,10 @@ import { formula } from "../../rendering/formula.js";
 import { highlight } from "../../rendering/highlight.js";
 import { createKeyHandler } from "./keyboard.ts";
 import { esc, inline, parse } from "../../rendering/markdown.js";
+import {
+  INDENT_CLIPBOARD_MIME,
+  deserializeClipboardNodes,
+} from "../../rendering/clipboard.ts";
 import { el, resize } from "../../ui/dom.js";
 import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 
@@ -216,6 +220,15 @@ export function createEditor(
         return;
       }
       if (title) return;
+      const structured = ev.clipboardData.getData(INDENT_CLIPBOARD_MIME);
+      if (structured) {
+        const nodes = deserializeClipboardNodes(structured);
+        if (nodes) {
+          ev.preventDefault();
+          ops.paste(e, nodes);
+          return;
+        }
+      }
       const text = ev.clipboardData.getData("text/plain");
       if (
         text.includes("\t") &&

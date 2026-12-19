@@ -65,6 +65,7 @@ export function createDialogs(app, ops, blocks) {
     );
     if (isPage) {
       opts.push(
+        ["bold", "规范中英文空格", () => ops.formatSpacing(x)],
         [
           "save",
           "导出本页 Markdown",

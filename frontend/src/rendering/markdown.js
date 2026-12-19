@@ -1,6 +1,7 @@
 import { readTable, tableMarkdown } from "@indent/shared/domain/table-data.js";
 import { formula } from "./formula.js";
 import { make } from "@indent/shared/domain/model.ts";
+import { spaceCjkHtml } from "./typography.ts";
 export const esc = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 export const fence = /^(`{3,})\s*([\w.+#-]*)\s*$/;
@@ -179,8 +180,9 @@ export function inline(text) {
       );
     },
   );
+  const spaced = spaceCjkHtml(html);
   // eslint-disable-next-line no-control-regex
-  const rich = html.replace(/\u0000(\d+)\u0000/g, (m, i) => math[i] ?? m);
+  const rich = spaced.replace(/\u0000(\d+)\u0000/g, (m, i) => math[i] ?? m);
   return heading
     ? '<span class="h' + heading[1].length + '">' + rich + "</span>"
     : rich;

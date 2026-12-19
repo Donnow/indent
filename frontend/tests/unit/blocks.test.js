@@ -8,8 +8,8 @@ import {
   fromTSV,
   tableMarkdown,
   readTable,
-} from "@grove/shared/domain/table-data.js";
-import { Outline } from "@grove/shared/domain/model.ts";
+} from "@indent/shared/domain/table-data.js";
+import { Outline } from "@indent/shared/domain/model.ts";
 test("表格 TSV 与 Markdown 往返", () => {
   const rows = [
     ["A", "B"],

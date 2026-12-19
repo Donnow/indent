@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Entry } from "@grove/shared/protocol/parts.ts";
+import type { Entry } from "@indent/shared/protocol/parts.ts";
 function validEntry(value: unknown): value is Entry {
   if (!Array.isArray(value) || value.length !== 2) return false;
   const [key, x] = value;

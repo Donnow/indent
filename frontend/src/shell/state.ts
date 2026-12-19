@@ -4,8 +4,8 @@ import { createBackupScheduler } from "../features/backup/scheduler.ts";
 import type {
   OutlineNode,
   NodeChange,
-} from "@grove/shared/domain/outline.d.ts";
-import type { Outline } from "@grove/shared/domain/model.ts";
+} from "@indent/shared/domain/outline.d.ts";
+import type { Outline } from "@indent/shared/domain/model.ts";
 import type { openStore } from "../infrastructure/indexedDb.js";
 import type { syncController } from "../features/sync/controller.js";
 import { createIndicators } from "./signals.ts";
@@ -14,7 +14,7 @@ import {
   type EditSession,
 } from "../document/editSession.ts";
 import type { Reset, Previous } from "../document/applyRemote.ts";
-import { validate } from "@grove/shared/domain/model.ts";
+import { validate } from "@indent/shared/domain/model.ts";
 import { WindowList } from "../ui/window.ts";
 import { download, el } from "../ui/dom.js";
 

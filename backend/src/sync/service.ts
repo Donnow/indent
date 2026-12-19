@@ -1,4 +1,4 @@
-import { validate } from "@grove/shared/domain/model.ts";
+import { validate } from "@indent/shared/domain/model.ts";
 import { Conflict, type SyncRepository } from "./storage.ts";
 
 import type { Command } from "./schema.ts";

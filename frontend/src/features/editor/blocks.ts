@@ -1,9 +1,12 @@
 import type { BlockState, Operations } from "../../../types/ui.d.ts";
 import { renderGrid } from "./grid.js";
-import { grid } from "@grove/shared/domain/table-data.js";
-import { make } from "@grove/shared/domain/model.ts";
+import { grid } from "@indent/shared/domain/table-data.js";
+import { make } from "@indent/shared/domain/model.ts";
 import { dialog, el } from "../../ui/dom.js";
-import type { OutlineNode, TableGrid } from "@grove/shared/domain/outline.d.ts";
+import type {
+  OutlineNode,
+  TableGrid,
+} from "@indent/shared/domain/outline.d.ts";
 
 const commands = [
   ["table", "表格", "▦"],

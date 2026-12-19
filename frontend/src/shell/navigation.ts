@@ -1,5 +1,5 @@
 import type { ViewState } from "../../types/ui.d.ts";
-import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
+import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 
 export function visit(
   app: Pick<ViewState, "back" | "forward" | "current" | "recent" | "search">,

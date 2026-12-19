@@ -1,6 +1,6 @@
-import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
+import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 import { expect, test } from "vitest";
-import { Outline } from "@grove/shared/domain/model.ts";
+import { Outline } from "@indent/shared/domain/model.ts";
 import { visit } from "../../src/shell/navigation.ts";
 import { createSearch } from "../../src/shell/search.ts";
 import { visibleNodes } from "../../src/features/outline/visibleNodes.ts";

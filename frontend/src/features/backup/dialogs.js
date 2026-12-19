@@ -1,4 +1,4 @@
-import { migrate } from "@grove/shared/domain/model.ts";
+import { migrate } from "@indent/shared/domain/model.ts";
 import { parse } from "../../rendering/markdown.js";
 import { dialog, el } from "../../ui/dom.js";
 /** @param {import("../../../types/ui.d.ts").DialogState} app */

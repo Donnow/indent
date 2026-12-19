@@ -1,5 +1,5 @@
 {
-  "name": "@grove/backend",
+  "name": "@indent/backend",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,7 @@
   "dependencies": {
     "hono": "^4.13.26",
     "zod": "^4.6.7",
-    "@grove/shared": "*"
+    "@indent/shared": "*"
   },
   "devDependencies": {
     "wrangler": "^4.173.1",

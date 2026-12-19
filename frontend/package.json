@@ -1,5 +1,5 @@
 {
-  "name": "@grove/frontend",
+  "name": "@indent/frontend",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
     "solid-js": "^1.9.21",
     "katex": "^0.19.1",
     "highlight.js": "^11.12.0",
-    "@grove/shared": "*"
+    "@indent/shared": "*"
   },
   "devDependencies": {
     "vite": "^7.3.8",

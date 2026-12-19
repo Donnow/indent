@@ -1,5 +1,5 @@
 import type { ViewState, Operations, Dialogs } from "../../../types/ui.d.ts";
-import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
+import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 import { Icon, Tool } from "../../ui/components.tsx";
 import type { Editor } from "../../../types/ui.d.ts";
 interface RowProps {

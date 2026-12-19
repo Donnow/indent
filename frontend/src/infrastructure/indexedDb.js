@@ -1,4 +1,4 @@
-import { validate } from "@grove/shared/domain/model.ts";
+import { validate } from "@indent/shared/domain/model.ts";
 const result = (req) =>
   new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);

@@ -1,6 +1,6 @@
 import "katex/dist/katex.min.css";
 import { syncController } from "./features/sync/controller.js";
-import { Outline, migrate, validate } from "@grove/shared/domain/model.ts";
+import { Outline, migrate, validate } from "@indent/shared/domain/model.ts";
 import { openStore } from "./infrastructure/indexedDb.js";
 import { legacy } from "./features/backup/legacy.js";
 import { createViews } from "./shell/views.tsx";

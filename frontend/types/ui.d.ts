@@ -48,7 +48,7 @@ export type DialogState = Editing &
     model: {
       rows: ReadonlyMap<
         string,
-        import("@grove/shared/domain/outline.d.ts").OutlineNode
+        import("@indent/shared/domain/outline.d.ts").OutlineNode
       >;
     };
     sync: Pick<AppState["sync"], "panel">;

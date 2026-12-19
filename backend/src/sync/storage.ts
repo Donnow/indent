@@ -1,4 +1,4 @@
-import type { Entry } from "@grove/shared/protocol/parts.ts";
+import type { Entry } from "@indent/shared/protocol/parts.ts";
 export interface Revision {
   id: string;
   rev: number;

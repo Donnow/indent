@@ -64,7 +64,7 @@ try {
   await page.locator('[title="后退"]').click();
   await page.locator('[title="前进"]').click();
   assert.equal(await title.inputValue(), "甲");
-  assert.equal(await page.title(), "甲 · Outline Grove");
+  assert.equal(await page.title(), "甲 · 一格 · Indent");
   await page.locator('[title="首页"]').click();
   console.log("标题、侧栏与面包屑同步更新，保存期间保持焦点，前进和后退通过");
   await page.locator(".row").first().hover();

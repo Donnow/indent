@@ -31,12 +31,18 @@ header button {
   gap: 6px;
 }
 header .workspace {
-  padding-inline: 6px;
-  color: #252628;
+  padding-inline: 7px;
+  color: #19293a;
   font-size: 14px;
   font-weight: 600;
+  gap: 7px;
 }
-.workspace svg {
+header .workspace .brand-mark {
+  width: 20px;
+  height: 16.5px;
+  stroke: none;
+}
+.workspace svg:not(.brand-mark) {
   width: 13px;
   color: var(--muted);
 }
@@ -274,6 +280,11 @@ aside .virtual {
   }
   header .workspace {
     font-size: 13px;
+    gap: 6px;
+  }
+  header .workspace .brand-mark {
+    width: 18px;
+    height: 15px;
   }
   .history,
   .find span,

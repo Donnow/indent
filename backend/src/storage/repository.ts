@@ -3,8 +3,8 @@ import {
   type Revision,
   type SyncRepository,
 } from "../sync/storage.ts";
-import { parts, type Entry } from "@grove/shared/protocol/parts.ts";
-import { assemble } from "@grove/shared/protocol/wire.js";
+import { parts, type Entry } from "@indent/shared/protocol/parts.ts";
+import { assemble } from "@indent/shared/protocol/wire.js";
 type MaybeAsync<T> = T | Promise<T>;
 interface Statement {
   bind(...values: unknown[]): Statement;

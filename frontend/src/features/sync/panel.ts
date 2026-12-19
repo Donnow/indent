@@ -1,5 +1,5 @@
 import { dialog, el } from "../../ui/dom.js";
-import type { OutlineNode, SyncLink } from "@grove/shared/domain/outline.d.ts";
+import type { OutlineNode, SyncLink } from "@indent/shared/domain/outline.d.ts";
 type Action = () => Promise<boolean | void> | void;
 type Conflict = {
   local: OutlineNode | null;

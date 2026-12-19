@@ -2,7 +2,7 @@ import { visit } from "./navigation.ts";
 import { visibleNodes } from "../features/outline/visibleNodes.ts";
 import { setPageTitle } from "../ui/title.ts";
 import { render as mount } from "solid-js/web";
-import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
+import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 import type {
   ViewState,
   Operations,

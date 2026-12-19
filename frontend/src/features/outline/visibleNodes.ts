@@ -1,5 +1,5 @@
-import type { Outline } from "@grove/shared/domain/model.ts";
-import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
+import type { Outline } from "@indent/shared/domain/model.ts";
+import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 export function visibleNodes(
   model: Pick<Outline, "walk" | "search">,
   root: OutlineNode,

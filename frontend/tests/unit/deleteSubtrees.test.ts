@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { Outline } from "@grove/shared/domain/model.ts";
+import { Outline } from "@indent/shared/domain/model.ts";
 import { createEditSession } from "../../src/document/editSession.ts";
 import { vi } from "vitest";
 

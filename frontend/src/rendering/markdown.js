@@ -1,6 +1,6 @@
-import { readTable, tableMarkdown } from "@grove/shared/domain/table-data.js";
+import { readTable, tableMarkdown } from "@indent/shared/domain/table-data.js";
 import { formula } from "./formula.js";
-import { make } from "@grove/shared/domain/model.ts";
+import { make } from "@indent/shared/domain/model.ts";
 export const esc = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 export const fence = /^(`{3,})\s*([\w.+#-]*)\s*$/;

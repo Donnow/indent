@@ -1,7 +1,7 @@
 import { For, Show, createSignal } from "solid-js";
 import type { ViewState, Operations, Dialogs } from "../../types/ui.d.ts";
-import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
-import { Icon, Tool } from "../ui/components.tsx";
+import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
+import { BrandMark, Icon, Tool } from "../ui/components.tsx";
 import { popup } from "../ui/dom.js";
 
 export function createHeader(
@@ -101,7 +101,9 @@ export function createHeader(
           aria-haspopup="true"
           onClick={(e) => dialogs.workspace(e.currentTarget, go)}
         >
-          Outline Grove <Icon name="down" />
+          <BrandMark />
+          <span>一格 · Indent</span>
+          <Icon name="down" />
         </button>
         <div class="history">
           <Tool

@@ -1,5 +1,5 @@
-import { assemble } from "@grove/shared/protocol/wire.js";
-import type { SyncLink } from "@grove/shared/domain/outline.d.ts";
+import { assemble } from "@indent/shared/protocol/wire.js";
+import type { SyncLink } from "@indent/shared/domain/outline.d.ts";
 
 type Endpoint = Pick<SyncLink, "url" | "id" | "cursor">;
 

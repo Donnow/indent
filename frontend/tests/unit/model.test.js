@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { Outline, migrate, validate } from "@grove/shared/domain/model.ts";
+import { Outline, migrate, validate } from "@indent/shared/domain/model.ts";
 import { parse, markdown, inline } from "../../src/rendering/markdown.js";
 import { Heights } from "../../src/ui/window.ts";
 const seed = () =>

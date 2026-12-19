@@ -1,5 +1,5 @@
-import type { NodeChange } from "@grove/shared/domain/outline.d.ts";
-import type { Outline } from "@grove/shared/domain/model.ts";
+import type { NodeChange } from "@indent/shared/domain/outline.d.ts";
+import type { Outline } from "@indent/shared/domain/model.ts";
 interface Frame {
   changes: NodeChange[];
   label: string;

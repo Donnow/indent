@@ -1,12 +1,12 @@
 import { setPageTitle } from "../../ui/title.ts";
 import type { EditorState, Operations, Blocks } from "../../../types/ui.d.ts";
-import { fillGrid, fromTSV, grid } from "@grove/shared/domain/table-data.js";
+import { fillGrid, fromTSV, grid } from "@indent/shared/domain/table-data.js";
 import { formula } from "../../rendering/formula.js";
 import { highlight } from "../../rendering/highlight.js";
 import { createKeyHandler } from "./keyboard.ts";
 import { esc, inline, parse } from "../../rendering/markdown.js";
 import { el, resize } from "../../ui/dom.js";
-import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
+import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 
 export function createEditor(
   app: EditorState,

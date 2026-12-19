@@ -5,8 +5,8 @@ import {
   watchChanges,
 } from "../../infrastructure/syncClient.ts";
 import { showSyncPanel } from "./panel.ts";
-import { reconcile, same } from "@grove/shared/domain/merge.js";
-import { validate } from "@grove/shared/domain/model.ts";
+import { reconcile, same } from "@indent/shared/domain/merge.js";
+import { validate } from "@indent/shared/domain/model.ts";
 
 export async function syncController({
   db,

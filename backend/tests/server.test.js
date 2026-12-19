@@ -4,7 +4,7 @@ import { sqlite } from "../src/node/sqlite.ts";
 import worker from "../src/worker.ts";
 const api = (request, DB, SYNC_TOKEN) =>
   worker.fetch(request, { DB, SYNC_TOKEN });
-import { assemble } from "@grove/shared/protocol/wire.js";
+import { assemble } from "@indent/shared/protocol/wire.js";
 test("鉴权、响应丢失重发、并发 CAS、非法树和分段读写", async () => {
   const db = sqlite(),
     token = "a".repeat(40);

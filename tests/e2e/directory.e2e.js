@@ -17,6 +17,17 @@ try {
   await page.goto(process.env.URL);
   const toggle = page.locator("#directory-toggle");
   await toggle.waitFor();
+  assert.equal(
+    (await page.locator("header .workspace").innerText()).trim(),
+    "一格 · Indent",
+  );
+  assert.equal(await page.locator("header .workspace .brand-mark").count(), 1);
+  assert.equal(
+    await page
+      .locator('link[rel="icon"][type="image/svg+xml"]')
+      .getAttribute("href"),
+    "/favicon.svg",
+  );
   const toolbar = () =>
     page
       .locator("header button")

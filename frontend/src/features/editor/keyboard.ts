@@ -4,9 +4,9 @@ import type {
   Operations,
   Blocks,
 } from "../../../types/ui.d.ts";
-import { make } from "@grove/shared/domain/model.ts";
+import { make } from "@indent/shared/domain/model.ts";
 import { fence } from "../../rendering/markdown.js";
-import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
+import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 
 export function createKeyHandler(
   app: EditorState,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { Outline } from "@grove/shared/domain/model.ts";
+import { Outline } from "@indent/shared/domain/model.ts";
 import { createHistory } from "../../src/document/history.ts";
 
 function fixture() {

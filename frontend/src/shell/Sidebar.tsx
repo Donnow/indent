@@ -1,5 +1,5 @@
 import type { ViewState, Operations, Dialogs } from "../../types/ui.d.ts";
-import type { OutlineNode } from "@grove/shared/domain/outline.d.ts";
+import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 import { Icon, Tool, mountRow } from "../ui/components.tsx";
 type NavItem = {
   id: string;

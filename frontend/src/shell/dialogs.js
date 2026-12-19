@@ -1,6 +1,6 @@
 import { createBackupDialogs } from "../features/backup/dialogs.js";
-import { markdown } from "../rendering/markdown.js";
-import { dialog, download, elHtml, popup } from "../ui/dom.js";
+import { openExportDialog } from "../features/backup/exportDialog.ts";
+import { dialog, elHtml, popup } from "../ui/dom.js";
 
 /**
  * @param {import("../../types/ui.d.ts").DialogState} app
@@ -38,6 +38,11 @@ export function createDialogs(app, ops, blocks) {
             ),
         ],
         ["plus", "导入 Markdown / JSON", importFile],
+        [
+          "save",
+          "导出与预览…",
+          () => openExportDialog(app, "home", "markdown"),
+        ],
         ["save", "导出完整备份", () => app.exportJSON()],
         ["clock", "历史版本与备份", versions],
         ["cloud", "设备同步", () => app.sync?.panel()],
@@ -65,15 +70,7 @@ export function createDialogs(app, ops, blocks) {
     );
     if (isPage) {
       opts.push(
-        [
-          "save",
-          "导出本页 Markdown",
-          () =>
-            download(
-              markdown(app.model.walk(x.id)),
-              (x.t.slice(0, 50) || "大纲") + ".md",
-            ),
-        ],
+        ["save", "导出与预览…", () => openExportDialog(app, x.id, "markdown")],
         ["left", "撤销", () => app.restore()],
         ["right", "重做", () => app.restore(true)],
       );

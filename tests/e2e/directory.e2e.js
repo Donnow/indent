@@ -98,7 +98,21 @@ try {
     await page.locator("#pop").getByText("导入 Markdown / JSON").count(),
     0,
   );
-  await page.keyboard.press("Escape");
+  await page.locator("#pop").getByText("导出与预览…").click();
+  await page.locator("dialog.export-dialog").waitFor();
+  await page.locator(".export-tab", { hasText: "AI 上下文" }).click();
+  assert.match(
+    await page.locator(".export-code").textContent(),
+    /<outline path=/,
+  );
+  await page.locator(".export-tab", { hasText: "富文本" }).click();
+  await page.locator(".export-rich ul").first().waitFor();
+  await page.locator(".export-tab", { hasText: "OPML" }).click();
+  assert.match(
+    await page.locator(".export-code").textContent(),
+    /<opml version="2\.0">/,
+  );
+  await page.locator("dialog.export-dialog .close").click();
   await page.click("[title=显示选项]");
   await page.getByText("隐藏已完成项", { exact: true }).click();
   assert.equal(await page.locator(".row.done").count(), 0);

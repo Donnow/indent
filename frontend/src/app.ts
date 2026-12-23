@@ -1,3 +1,5 @@
+import { cloud, dbName } from "./infrastructure/account.ts";
+import { enter, guardAccount, accountPanel } from "./shell/account.ts";
 import "katex/dist/katex.min.css";
 import { syncController } from "./features/sync/controller.js";
 import { Outline, migrate, validate } from "@indent/shared/domain/model.ts";
@@ -144,12 +146,21 @@ document.addEventListener(
 );
 
 async function boot() {
-  app.db = await openStore();
+  if (cloud && !(await enter())) return;
+  app.db = await openStore(dbName());
   if (signal.aborted) return app.db.close();
   let rows = await app.db.load(),
     state;
   if (!rows) {
-    state = legacy();
+    state = cloud
+      ? {
+          root: {
+            id: "home",
+            t: "首页",
+            c: [{ id: crypto.randomUUID(), t: "", c: [] }],
+          },
+        }
+      : legacy();
     rows = validate(migrate(state.root));
     await app.db.commit(
       rows.map((x) => [x.id, undefined, x]),
@@ -178,6 +189,10 @@ async function boot() {
     ready: () => !app.pending && !app.failure && !app.ime,
   });
   if (signal.aborted) return app.sync.dispose();
+  if (cloud) {
+    app.account = () => accountPanel(app);
+    guardAccount(app, signal);
+  }
   render();
   const keys = await app.db.backupKeys();
   if (!keys.length) await backups.checkpoint();

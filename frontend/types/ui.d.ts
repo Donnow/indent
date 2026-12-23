@@ -33,6 +33,7 @@ export type DialogState = Editing &
   OutlineReader &
   Pick<
     AppState,
+    | "account"
     | "exportJSON"
     | "failure"
     | "focusNode"

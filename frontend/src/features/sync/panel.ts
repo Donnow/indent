@@ -1,3 +1,4 @@
+import { cloud } from "../../infrastructure/account.ts";
 import { dialog, el } from "../../ui/dom.js";
 import type { OutlineNode, SyncLink } from "@indent/shared/domain/outline.d.ts";
 type Action = () => Promise<boolean | void> | void;
@@ -51,7 +52,13 @@ export function showSyncPanel({
       }
     });
   }
-  if (!link || locked) {
+  if (cloud && (!link || locked)) {
+    description.textContent = link
+      ? "登录已过期，待同步内容保留在本机。"
+      : "首次同步前会确认上传或下载方向，并保留本机备份。";
+    if (link) button("重新登录", () => location.reload());
+    else button("连接我的云端笔记", () => connect("/api/sync", ""));
+  } else if (!link || locked) {
     description.textContent =
       "个人同步 · 使用自己的服务。密钥仅保留在此标签页会话中。新设备首次加入会先备份，再下载整个远端大纲。";
     const url = el(d, "input", "sync-input");

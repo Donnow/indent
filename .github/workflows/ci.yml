@@ -45,3 +45,7 @@ jobs:
         run: npx playwright-core install --with-deps chromium-headless-shell
       - run: npm run bundle
       - run: npm run e2e -- --dist
+      - run: npm run build:cloud
+      - run: npm run test:cloud
+      - run: node scripts/backup.mjs --test
+      - run: node scripts/publish.mjs --test

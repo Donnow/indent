@@ -1,0 +1,9 @@
+{
+  "name":"indent-private-local",
+  "main":"src/cloud.ts",
+  "compatibility_date":"2026-01-01",
+  "workers_dev":false,
+  "preview_urls":false,
+  "assets":{"directory":"../frontend/dist-edge","binding":"ASSETS","run_worker_first":true},
+  "d1_databases":[{"binding":"DB","database_name":"indent-private-local","database_id":"00000000-0000-0000-0000-000000000000"}]
+}

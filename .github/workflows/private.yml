@@ -1,0 +1,82 @@
+name: Private Cloud
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "确认发布已经通过测试环境的 main，输入 production"
+        required: true
+  schedule:
+    - cron: "27 19 * * *"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: indent-cloud
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      vars.INDENT_CLOUD_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha) ||
+      (github.event_name == 'workflow_dispatch' && inputs.confirm == 'production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
+    env:
+      DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
+      VITE_APP_ENV: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Require the same commit to have passed staging
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/private.yml/runs?event=workflow_run&status=success&head_sha=$GITHUB_SHA" --jq '.workflow_runs[].id' | grep -q '[0-9]'
+      - run: npm ci --ignore-scripts
+      - run: npm run build:cloud
+      - run: node scripts/publish.mjs
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          APP_HOST: ${{ vars.APP_HOST }}
+          ACCESS_ISSUER: ${{ vars.ACCESS_ISSUER }}
+          ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+          AI_AUD: ${{ vars.AI_AUD }}
+          AI_CLIENT_ID: ${{ secrets.AI_CLIENT_ID }}
+          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+          BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
+          BACKUP_CERT: ${{ secrets.BACKUP_CERT }}
+  backup:
+    if: github.event_name == 'schedule' && vars.INDENT_CLOUD_ENABLED == 'true'
+    environment: backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/backup.mjs
+        env:
+          DEPLOY_ENV: production
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
+          BACKUP_CERT: ${{ secrets.BACKUP_CERT }}

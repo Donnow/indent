@@ -8,6 +8,12 @@
 
 各模块的职责、迁移状态和验收位置只记录在[工程规范](engineering.md)的模块账本。本文以下只记录现有实现如何工作。
 
+## 私人版身份与数据流
+
+本机和私人版使用不同的构建入口配置。私人版在打开浏览器数据库前验证账号，按账号 UUID 区分本机数据库和偏好。新账号从空白大纲启动。浏览器缓存恢复时重新验证身份。离线启动需提前允许，Service Worker 只缓存静态文件。退出前等待本机保存，删除本机副本还需独占该账号的浏览器锁并确认待发队列为空。
+
+云端 Worker 首先验证 Access JWT，再核对会话和请求来源。服务端从账号记录选择同步库，客户端账号头只用于检查过期标签页。同步沿用原有命令，SQL 以 owner 隔离数据，缓存命中要求数据库、账号和版本一致。独立的 AI 服务身份只能携带有效授权读取指定子树。部署与兼容边界见[私人版说明](private-cloud.md)。
+
 ## 响应式界面与编辑器
 
 - `frontend/src/shell/Header.tsx`、`frontend/src/shell/Sidebar.tsx` 和 `frontend/src/features/outline/OutlineRow.tsx` 分别负责顶栏、侧栏和大纲行。`frontend/src/shell/views.tsx` 组装这些组件并协调导航、搜索和结构变更。

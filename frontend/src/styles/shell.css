@@ -532,3 +532,24 @@ header .alert {
     transition: none;
   }
 }
+.account-gate {
+  margin: 12vh auto;
+  max-width: 360px;
+}
+.account-login {
+  margin: 22px 0 10px;
+  padding: 10px 18px;
+  background: var(--ink-primary);
+  color: var(--surface-paper);
+}
+.account-login:hover {
+  background: var(--accent-ink);
+}
+.account-panel h4 {
+  margin: 16px 0 6px;
+  border-top: 1px solid var(--border-divider);
+  padding-top: 14px;
+}
+.account-panel {
+  overflow-wrap: anywhere;
+}

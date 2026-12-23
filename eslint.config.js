@@ -111,7 +111,7 @@ export default [
     },
   },
   {
-    files: ["backend/src/**/*.js", "scripts/**/*.js"],
+    files: ["backend/src/**/*.js", "scripts/**/*.{js,mjs}"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

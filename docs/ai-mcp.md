@@ -38,3 +38,11 @@
   }
 }
 ```
+
+## 私人云端只读入口
+
+默认关闭。只有在 Cloudflare Access 能将精确路径 `/api/ai` 单独保护时才启用。使用独立应用和仅允许指定 Service Token 的 Service Auth 策略。不得设置 Bypass，不得让该服务身份访问网页或同步入口。设置 `AI_AUD` 与 `AI_CLIENT_ID` 后重新发布。若当前域名无法配置独立路径应用，继续使用本地 MCP。
+
+登录并同步后进入允许读取的子页，在「账号与设备」签发 7、30 或 90 天授权。首页不能授权。令牌仅显示一次，服务端保存摘要。范围跟随节点 ID，包含该节点下新增、移动进来的子项和备注。删除授权后后续读取将被拒绝。已被外部客户端保存的内容无法收回。
+
+在受信任的本地 MCP 客户端通过密钥管理器向 `node backend/src/node/mcp.ts` 注入 `INDENT_AI_URL`（完整 HTTPS 地址，路径固定为 /api/ai）、`INDENT_AI_TOKEN`、`CF_ACCESS_CLIENT_ID` 和 `CF_ACCESS_CLIENT_SECRET`。不要同时设置本地数据库或文件路径。标准输入输出桥只转发 JSON-RPC，拒绝跟随重定向。不要把服务密钥填入网页。

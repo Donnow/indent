@@ -46,6 +46,15 @@ export function createDialogs(app, ops, blocks) {
         ["save", "导出完整备份", () => app.exportJSON()],
         ["clock", "历史版本与备份", versions],
         ["cloud", "设备同步", () => app.sync?.panel()],
+        ...(app.account
+          ? [
+              /** @type {["cloud",string,()=>void]} */ ([
+                "cloud",
+                "账号与设备",
+                app.account,
+              ]),
+            ]
+          : []),
         ["note", "编辑帮助", help],
       ],
       [2, 6],

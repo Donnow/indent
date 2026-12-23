@@ -1,3 +1,4 @@
+import { cloud, authHeaders } from "./account.ts";
 import { assemble } from "@indent/shared/protocol/wire.js";
 import type { SyncLink } from "@indent/shared/domain/outline.d.ts";
 
@@ -26,10 +27,10 @@ function post(url: string, secret: string, body: unknown, signal: AbortSignal) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: "Bearer " + secret,
+      ...(cloud ? authHeaders() : { Authorization: "Bearer " + secret }),
     },
     credentials: "same-origin",
-    redirect: "error",
+    redirect: cloud ? "manual" : "error",
     cache: "no-store",
     body: JSON.stringify(body),
     signal,
@@ -48,6 +49,12 @@ export async function request(
     body,
     AbortSignal.any([signal, AbortSignal.timeout(60000)]),
   );
+  if (
+    cloud &&
+    ([0, 401, 403].includes(res.status) ||
+      res.headers.get("content-type")?.includes("text/html"))
+  )
+    throw Object.assign(Error("登录过期，请重新登录"), { auth: true });
   if (!res.ok) {
     const msg = (await res.json().catch((): null => null))?.error;
     throw Object.assign(

@@ -1,4 +1,4 @@
-const PREF_KEY = "wf-outline-view-v2";
+import { prefKey } from "../infrastructure/account.ts";
 interface Preferences {
   current: string;
   show: boolean;
@@ -8,7 +8,7 @@ interface Preferences {
 }
 export function readPreferences() {
   try {
-    return JSON.parse(localStorage.getItem(PREF_KEY));
+    return JSON.parse(localStorage.getItem(prefKey()));
   } catch {
     return null;
   }
@@ -18,7 +18,7 @@ export function savePreferences(
 ) {
   try {
     localStorage.setItem(
-      PREF_KEY,
+      prefKey(),
       JSON.stringify({
         current: app.current,
         show: app.show,

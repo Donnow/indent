@@ -72,6 +72,7 @@ export function createAppState(dom: Elements, navigation: Navigation) {
     },
     db: null as Awaited<ReturnType<typeof openStore>>,
     sync: null as Awaited<ReturnType<typeof syncController>>,
+    account: null as (() => void) | null,
     current: "home",
     show: true,
     recent: [] as string[],

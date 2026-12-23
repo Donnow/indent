@@ -9,8 +9,8 @@ const finished = (tx) =>
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error || Error("事务已中止"));
   });
-export async function openStore() {
-  const req = indexedDB.open("wf-outline-1212", 2);
+export async function openStore(name = "wf-outline-1212") {
+  const req = indexedDB.open(name, 2);
   req.onupgradeneeded = () => {
     for (const name of ["nodes", "meta", "history", "backup", "outbox"])
       if (!req.result.objectStoreNames.contains(name))

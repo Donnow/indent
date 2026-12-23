@@ -16,7 +16,15 @@ export interface Database {
   batch(statements: Statement[]): unknown;
 }
 
-async function head(db: Database): Promise<Revision> {
+async function head(db: Database, owner?: string): Promise<Revision> {
+  if (owner !== undefined) {
+    const row = await db
+      .prepare("SELECT coalesce(max(rev),0) rev FROM revisions WHERE owner=?")
+      .bind(owner)
+      .first();
+    if (!owner || typeof row?.rev !== "number") throw Error("无效账号");
+    return { id: owner, rev: row.rev };
+  }
   const row = await db
     .prepare(
       "SELECT id, coalesce((select max(rev) from commits),0) rev FROM workspace",
@@ -26,11 +34,23 @@ async function head(db: Database): Promise<Revision> {
     throw Error("无效同步库");
   return { id: row.id, rev: row.rev };
 }
-function statements(db: Database, entries: Entry[], rev: number, op: string) {
+function statements(
+  db: Database,
+  entries: Entry[],
+  rev: number,
+  op: string,
+  owner?: string,
+) {
+  const cloud = owner !== undefined;
+  const scope = cloud ? [owner] : [];
   const out = [
     db
-      .prepare("INSERT INTO commits(rev,op,created) VALUES (?,?,?)")
-      .bind(rev, op, Date.now()),
+      .prepare(
+        cloud
+          ? "INSERT INTO revisions(owner,rev,op,created) VALUES (?,?,?,?)"
+          : "INSERT INTO commits(rev,op,created) VALUES (?,?,?)",
+      )
+      .bind(...scope, rev, op, Date.now()),
   ];
   let chunk: [string, number, string][] = [],
     length = 0;
@@ -39,18 +59,25 @@ function statements(db: Database, entries: Entry[], rev: number, op: string) {
     out.push(
       db
         .prepare(
-          "DELETE FROM nodes WHERE id IN (SELECT json_extract(value,'$[0]') FROM json_each(?) WHERE json_extract(value,'$[1]')=0)",
+          (cloud
+            ? "DELETE FROM fragments WHERE owner=? AND "
+            : "DELETE FROM nodes WHERE ") +
+            "id IN (SELECT json_extract(value,'$[0]') FROM json_each(?) WHERE json_extract(value,'$[1]')=0)",
         )
         .bind(
+          ...scope,
           JSON.stringify(chunk.filter((v) => !v[1]).map(([id]) => [id, 0])),
         ),
     );
     out.push(
       db
         .prepare(
-          "INSERT INTO nodes SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),? FROM json_each(?)",
+          (cloud
+            ? "INSERT INTO fragments SELECT ?,"
+            : "INSERT INTO nodes SELECT ") +
+            "json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),? FROM json_each(?)",
         )
-        .bind(rev, JSON.stringify(chunk)),
+        .bind(...scope, rev, JSON.stringify(chunk)),
     );
     chunk = [];
     length = 0;
@@ -69,11 +96,17 @@ const snapshots = new WeakMap<
   Database,
   Revision & { rows: Map<string, unknown> }
 >();
-export function syncRepository(db: Database): SyncRepository {
+export function syncRepository(db: Database, owner?: string): SyncRepository {
+  const cloud = owner !== undefined;
+  const scope = cloud ? [owner] : [];
   async function receipt(operationId: string) {
     const row = await db
-      .prepare("SELECT rev FROM commits WHERE op=?")
-      .bind(operationId)
+      .prepare(
+        cloud
+          ? "SELECT rev FROM revisions WHERE owner=? AND op=?"
+          : "SELECT rev FROM commits WHERE op=?",
+      )
+      .bind(...scope, operationId)
       .first();
     if (!row) return null;
     if (typeof row.rev !== "number") throw Error("无效回执");
@@ -83,9 +116,11 @@ export function syncRepository(db: Database): SyncRepository {
     // Bound responses by both bytes and count.
     const { results } = await db
       .prepare(
-        "SELECT id,part,data FROM nodes WHERE rev>? ORDER BY rev,id,part LIMIT 1000 OFFSET ?",
+        "SELECT id,part,data FROM " +
+          (cloud ? "fragments WHERE owner=? AND " : "nodes WHERE ") +
+          "rev>? ORDER BY rev,id,part LIMIT 1000 OFFSET ?",
       )
-      .bind(since, offset)
+      .bind(...scope, since, offset)
       .all();
     let n = 0,
       bytes = 0;
@@ -110,7 +145,7 @@ export function syncRepository(db: Database): SyncRepository {
       chunks.push(...p.parts);
       offset = p.next;
     } while (offset !== null);
-    if ((await head(db)).rev !== state.rev) throw new Conflict();
+    if ((await head(db, owner)).rev !== state.rev) throw new Conflict();
     const rows = assemble(chunks);
     for (const [id, x] of rows) if (x === null) rows.delete(id);
     snapshots.set(db, { ...state, rows });
@@ -125,14 +160,14 @@ export function syncRepository(db: Database): SyncRepository {
   ) {
     const ack = state.rev + 1;
     try {
-      await db.batch(statements(db, entries, ack, op));
+      await db.batch(statements(db, entries, ack, op, owner));
     } catch (error) {
-      if ((await head(db)).rev !== state.rev) throw new Conflict();
+      if ((await head(db, owner)).rev !== state.rev) throw new Conflict();
       throw error;
     }
     snapshots.set(db, { id: state.id, rev: ack, rows });
     return ack;
   }
 
-  return { head: () => head(db), receipt, page, snapshot, commit };
+  return { head: () => head(db, owner), receipt, page, snapshot, commit };
 }

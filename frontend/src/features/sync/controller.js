@@ -4,6 +4,7 @@ import {
   syncURL,
   watchChanges,
 } from "../../infrastructure/syncClient.ts";
+import { cloud, accountId } from "../../infrastructure/account.ts";
 import { showSyncPanel } from "./panel.ts";
 import { reconcile, same } from "@indent/shared/domain/merge.js";
 import { validate } from "@indent/shared/domain/model.ts";
@@ -29,7 +30,11 @@ export async function syncController({
     reconnects = 0,
     stream;
   const key = "wf-sync-token";
-  let token = link ? sessionStorage.getItem(key + link.id) : "";
+  let token = link
+    ? cloud
+      ? accountId()
+      : sessionStorage.getItem(key + link.id)
+    : "";
   let state = link ? (token ? "待检查" : "待解锁") : "仅本地";
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -231,7 +236,8 @@ export async function syncController({
   );
   async function connect(raw, secret) {
     const url = syncURL(raw);
-    if (secret.length < 32) throw Error("请填写至少 32 位的服务密钥");
+    if (!cloud && secret.length < 32) throw Error("请填写至少 32 位的服务密钥");
+    if (cloud) secret = accountId();
     const initial = db.revision();
     const info = await request(controller.signal, url, secret, {
       action: "head",
@@ -276,7 +282,7 @@ export async function syncController({
       link = next;
     }
     token = secret;
-    sessionStorage.setItem(key + link.id, secret);
+    if (!cloud) sessionStorage.setItem(key + link.id, secret);
     return true;
   }
   async function resolve(choice) {
@@ -377,5 +383,5 @@ export async function syncController({
   }
   if (link && token) schedule(0);
   status();
-  return { panel, dirty, status, dispose };
+  return { panel, dirty, status, dispose, isBusy: () => busy };
 }

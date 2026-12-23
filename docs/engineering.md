@@ -28,6 +28,10 @@
 | 请求处理 | backend/src/app.ts、http/、auth.ts | 鉴权、来源、方法、包体限制、JSON、通知流 |
 | 同步命令 | backend/src/sync/ | schema 校验入站命令并推导类型，route 映射错误，service 判断版本和回执，storage 定义所需能力 |
 | 数据库存取 | backend/src/storage/、backend/schema.sql | SQL、分页、原子写入和按数据库隔离的缓存。表结构暂无迁移版本，改表前需补迁移方案 |
+| 私人账号与设备 | frontend/src/shell/account.ts、infrastructure/account.ts | 校验身份后打开对应 IndexedDB。界面负责退出和设备管理，网络层管理账号标识 |
+| 私人版 Worker | backend/src/cloud.ts、cloud/、cloud.sql | 独立的 Access 校验和账号会话，按账号隔离版本、分片和回执。只在新库初始化 |
+| AI 阅读 | backend/src/ai/、node/mcp.ts | 两个入口复用只读工具和子树限制。文件和进程操作仅在 Node |
+| 私人版构建、发布与恢复 | scripts/、.github/workflows/private.yml | 以 npm run build:cloud 和 npm run test:cloud 额外验收，生产需手动发布 |
 | 验收 | 各包 tests/、根 tests/e2e/ | 每个包运行自己的 Vitest，后端另有 workerd 验收。跨端场景放根目录 |
 
 ## 3. 评审标准

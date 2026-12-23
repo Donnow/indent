@@ -1,5 +1,8 @@
 import type { Outline, Transaction } from "@indent/shared/domain/model.ts";
-import type { NodeChange } from "@indent/shared/domain/outline.d.ts";
+import type {
+  NodeChange,
+  OutlineNode,
+} from "@indent/shared/domain/outline.d.ts";
 import { createHistory } from "./history.ts";
 import {
   createSyncWriter,
@@ -15,21 +18,42 @@ interface SessionEvents {
   failed(message: string): void;
 }
 
+interface SessionOptions {
+  debounceMs?: number;
+}
+
+interface QueuedBatch {
+  group: string;
+  label: string;
+  changes: Map<string, [OutlineNode | undefined, OutlineNode | undefined]>;
+  timer?: ReturnType<typeof setTimeout>;
+  promise: Promise<boolean>;
+  resolve: (ok: boolean) => void;
+}
+
 export function createEditSession(
   model: Outline,
   db: Database,
   events: SessionEvents,
+  options: SessionOptions = {},
 ) {
+  const debounceMs = options.debounceMs ?? 400;
   const history = createHistory();
   const remote = createSyncWriter();
   let pending = 0,
-    failure = "";
+    failure = "",
+    queued: QueuedBatch | null = null;
+
+  function reportStatus() {
+    events.status({ pending: pending + (queued ? 1 : 0), failure });
+  }
 
   // Invoke commit before yielding: IndexedDB orders transactions by creation.
   async function persist(changes: NodeChange[], label: string) {
     remote.interrupt();
     if (failure) return false;
-    events.status({ pending: ++pending, failure });
+    pending++;
+    reportStatus();
     try {
       await db.commit(changes, label);
     } catch (err) {
@@ -39,16 +63,68 @@ export function createEditSession(
       }
       return false;
     } finally {
-      events.status({ pending: --pending, failure });
+      pending--;
+      reportStatus();
     }
     events.committed("local");
     return true;
+  }
+
+  function flush(): Promise<boolean> {
+    if (!queued) return Promise.resolve(true);
+    const batch = queued;
+    queued = null;
+    if (batch.timer !== undefined) clearTimeout(batch.timer);
+    const changes: NodeChange[] = [];
+    for (const [id, [before, after]] of batch.changes) {
+      if (before !== after) changes.push([id, before, after]);
+    }
+    reportStatus();
+    if (!changes.length) {
+      batch.resolve(true);
+      return batch.promise;
+    }
+    const saved = persist(changes, batch.label);
+    saved.then(batch.resolve);
+    return batch.promise;
+  }
+
+  function enqueue(changes: NodeChange[], label: string, group: string) {
+    remote.interrupt();
+    if (queued && queued.group !== group) flush();
+    if (!queued) {
+      let resolve!: (ok: boolean) => void;
+      const promise = new Promise<boolean>((r) => {
+        resolve = r;
+      });
+      queued = {
+        group,
+        label,
+        changes: new Map(),
+        promise,
+        resolve,
+      };
+    }
+    queued.label = label;
+    for (const [id, before, after] of changes) {
+      const existing = queued.changes.get(id);
+      queued.changes.set(id, [existing ? existing[0] : before, after]);
+    }
+    if (queued.timer !== undefined) clearTimeout(queued.timer);
+    queued.timer = setTimeout(() => {
+      void flush();
+    }, debounceMs);
+    reportStatus();
+    return queued.promise;
   }
 
   function edit(label: string, mutate: (tx: Transaction) => void, group = "") {
     const changes = model.change(mutate);
     if (!changes.length) return;
     history.record({ ...events.bookmark(), changes, label, group });
+    if (group && debounceMs > 0 && !failure)
+      return { saved: enqueue(changes, label, group) };
+    if (queued) void flush();
     return { saved: persist(changes, label) };
   }
 
@@ -61,6 +137,7 @@ export function createEditSession(
   }
 
   function restore(forward = false) {
+    if (queued) void flush();
     const result = history.restore(model, forward);
     if (!result) return;
     const { item, changes } = result;
@@ -73,8 +150,10 @@ export function createEditSession(
     reset: Reset,
     previous?: Previous,
   ) {
+    if (queued) await flush();
     if (failure) throw Error(failure);
-    events.status({ pending: ++pending, failure });
+    pending++;
+    reportStatus();
     try {
       await remote.commit(db, changes, reset, previous);
       if (changes.length) {
@@ -88,17 +167,25 @@ export function createEditSession(
       }
       throw err;
     } finally {
-      events.status({ pending: --pending, failure });
+      pending--;
+      reportStatus();
     }
     events.committed("remote");
   }
+
+  function endGroup() {
+    history.endGroup();
+    if (queued) void flush();
+  }
+
   return {
     model,
     edit,
     deleteSubtrees,
     restore,
     applyRemote,
-    endGroup: history.endGroup,
+    flush,
+    endGroup,
     interrupt: remote.interrupt,
   };
 }

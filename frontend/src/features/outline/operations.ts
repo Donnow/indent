@@ -140,7 +140,7 @@ export function createOperations(app: OperationState) {
       prev.lang != null ||
       prev.kind ||
       x.kind ||
-      (prev.c.length && !prev.fold)
+      prev.c.length
     ) {
       app.focusNode(app.get(app.list.items[app.positions.get(x.id) - 1]?.id));
       return;
@@ -302,8 +302,10 @@ export function createOperations(app: OperationState) {
           ?.closest("article .row");
         const i =
           target instanceof HTMLElement ? target.dataset.index : undefined;
-        if (i != null && (+i !== app.drag || app.selection))
-          select(app.drag, +i);
+        if (i != null) {
+          if (+i !== app.drag) select(app.drag, +i);
+          else if (app.selection) select();
+        }
       },
       { signal },
     );

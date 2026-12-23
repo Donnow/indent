@@ -58,6 +58,7 @@ function stopEditor() {
 }
 // Pages in the back-forward cache will resume with the same editor.
 window.addEventListener("pagehide", (event) => {
+  void app.session?.flush();
   if (event.persisted) return;
   stopEditor();
   app.db?.close();
@@ -84,6 +85,7 @@ document.addEventListener("compositionend", () => (app.ime = false), {
 document.addEventListener(
   "visibilitychange",
   () => {
+    if (document.hidden) void app.session?.flush();
     backups.setVisibility(document.hidden);
   },
   { signal },

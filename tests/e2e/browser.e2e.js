@@ -148,6 +148,24 @@ try {
   };
   await paste("父节点\n  - [x] 子节点\n  - 子节点二\n末尾");
   assert.equal(await rows.count(), 7);
+  // 页面首行按 Shift+ArrowUp 再按 Backspace 不得触发整棵子树删除
+  await rows.first().focus();
+  await press("End");
+  await press("Shift+ArrowUp");
+  await press("Backspace");
+  await saved();
+  assert.equal(await rows.count(), 7);
+  await press("Meta+z");
+  await saved();
+  // 向上合并遇到已折叠的兄弟父节点时不得吞并子节点
+  await page.locator(".row").nth(3).locator(".fold").click();
+  assert.equal(await rows.count(), 5);
+  await rows.last().focus();
+  await press("Home");
+  await press("Backspace");
+  assert.equal(await rows.count(), 5);
+  await page.locator(".row").nth(3).locator(".fold").click();
+  assert.equal(await rows.count(), 7);
   assert.equal(await page.locator(".task").count(), 1);
   await rows.last().focus();
   await press("End");

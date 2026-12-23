@@ -125,12 +125,14 @@ export function createKeyHandler(
       !note &&
       !code
     ) {
-      stop();
       const i = app.positions.get(id);
-      ops.select(
-        app.selection?.a ?? i,
-        (app.selection?.b ?? i) + (key === "ArrowUp" ? -1 : 1),
-      );
+      const anchor = app.selection?.a ?? i;
+      const target = (app.selection?.b ?? i) + (key === "ArrowUp" ? -1 : 1);
+      if (!app.selection && (target < 0 || target >= app.list.items.length))
+        return;
+      stop();
+      if (app.selection && target === anchor) ops.select();
+      else ops.select(anchor, target);
       return;
     }
     if (key === "Escape") {

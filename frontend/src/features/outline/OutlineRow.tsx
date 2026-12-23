@@ -4,10 +4,7 @@ import { Icon, Tool } from "../../ui/components.tsx";
 import type { Editor } from "../../../types/ui.d.ts";
 interface RowProps {
   app: ViewState;
-  ops: Pick<
-    Operations,
-    "selected" | "fold" | "move" | "complete" | "toggleTask"
-  >;
+  ops: Pick<Operations, "selected" | "fold" | "move" | "complete">;
   ed: Pick<Editor, "editor">;
   dialogs: Pick<Dialogs, "menu">;
   go: (node: OutlineNode) => void;
@@ -21,8 +18,6 @@ export function Row(props: RowProps) {
     x = app.get(id),
     open = !x.fold || !!app.search.query;
   let bullet: HTMLButtonElement;
-  const label =
-    (x.task ? "转为普通条目" : "转为待办事项") + "（⌘⇧L / Ctrl+Shift+L）";
   function drop(e: DragEvent & { currentTarget: HTMLDivElement }) {
     e.preventDefault();
     e.currentTarget.style.boxShadow = "";
@@ -97,15 +92,6 @@ export function Row(props: RowProps) {
           if (x.note !== undefined) ed.editor(body, x, "note");
         }}
       />
-      <button
-        class="task-switch"
-        title={label}
-        aria-label={label}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => ops.toggleTask(app.get(id))}
-      >
-        <Icon name={x.task ? "note" : "box"} />
-      </button>
     </div>
   );
 }

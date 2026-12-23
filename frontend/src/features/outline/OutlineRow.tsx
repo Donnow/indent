@@ -4,7 +4,7 @@ import { Icon, Tool } from "../../ui/components.tsx";
 import type { Editor } from "../../../types/ui.d.ts";
 interface RowProps {
   app: ViewState;
-  ops: Pick<Operations, "selected" | "fold" | "move" | "complete">;
+  ops: Pick<Operations, "selectionPart" | "fold" | "move" | "complete">;
   ed: Pick<Editor, "editor">;
   dialogs: Pick<Dialogs, "menu">;
   go: (node: OutlineNode) => void;
@@ -28,9 +28,9 @@ export function Row(props: RowProps) {
   return (
     <div
       class="row"
+      data-pick={ops.selectionPart(index)}
       classList={{
         done: x.done,
-        picked: !!ops.selected(index),
         group: d === 0 && !!x.bold && x.c.length > 0,
       }}
       style={{ "--depth": String(d) }}

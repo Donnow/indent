@@ -158,6 +158,43 @@ try {
   };
   await paste("父节点\n  - [x] 子节点\n  - 子节点二\n末尾");
   assert.equal(await rows.count(), 7);
+  // 反向跨层选择时，背景共享左边界，只有首尾两行保留外侧圆角。
+  await rows.nth(5).focus();
+  await press("Shift+ArrowUp");
+  const readSelection = () =>
+    page.locator(".row[data-pick]").evaluateAll((nodes) =>
+      nodes.map((row) => {
+        const bg = getComputedStyle(row, "::after");
+        return {
+          left: row.getBoundingClientRect().left + parseFloat(bg.left),
+          corners: [bg.borderTopLeftRadius, bg.borderBottomLeftRadius],
+        };
+      }),
+    );
+  const children = await readSelection();
+  assert.equal(children.length, 2);
+  assert.equal(children[0].left, children[1].left);
+  const bullets = page.locator(".row .bullet");
+  const indent =
+    (await bullets.nth(4).boundingBox()).x -
+    (await bullets.nth(3).boundingBox()).x;
+  assert.ok(indent > 0);
+  await press("Shift+ArrowUp");
+  const selection = await readSelection();
+  assert.equal(children[0].left - selection[0].left, indent);
+  assert.equal(new Set(selection.map((s) => s.left)).size, 1);
+  assert.deepEqual(
+    selection.map((s) => s.corners),
+    [
+      ["8px", "0px"],
+      ["0px", "0px"],
+      ["0px", "8px"],
+    ],
+  );
+  await press("Shift+ArrowDown");
+  assert.deepEqual(await readSelection(), children);
+  await press("Escape");
+  assert.equal(await page.locator(".row[data-pick]").count(), 0);
   // 页面首行按 Shift+ArrowUp 再按 Backspace 不得触发整棵子树删除
   await rows.first().focus();
   await press("End");

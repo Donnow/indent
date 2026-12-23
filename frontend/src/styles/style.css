@@ -83,7 +83,8 @@ article > .note {
 }
 .row {
   --step: 32px;
-  --indent: calc(min(var(--depth), 13) * var(--step));
+  --depth-limit: 13;
+  --indent: calc(min(var(--depth), var(--depth-limit)) * var(--step));
   display: flex;
   align-items: flex-start;
   position: relative;
@@ -94,12 +95,13 @@ article > .note {
   scroll-margin: 75px 0 24px;
 }
 .row.group {
-  padding-top: 16px;
+  --group-gap: 14px;
+  padding-top: calc(2px + var(--group-gap));
   padding-bottom: 4px;
   font-size: 17px;
 }
 .row.group[data-index="0"] {
-  padding-top: 2px;
+  --group-gap: 0px;
 }
 .row:before {
   content: "";
@@ -124,14 +126,38 @@ article > .note {
     transparent 10px var(--step)
   );
 }
-.row:focus-within .body {
+.row:not([data-pick]):focus-within .body {
   background: var(--surface-row-focus);
   border-radius: 5px;
 }
-.row.picked,
-.row.picked .body {
+article > .virtual {
+  isolation: isolate;
+}
+.row[data-pick] {
+  --pick-indent: calc(min(var(--pick-depth), var(--depth-limit)) * var(--step));
+}
+.row[data-pick]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0 -6px 0 calc(var(--pick-indent) - var(--indent) - 3px);
   background: var(--surface-selected);
-  border-radius: 5px;
+}
+.row:is([data-pick="start"], [data-pick="only"])::after {
+  top: var(--group-gap, 0px);
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+.row:is([data-pick="end"], [data-pick="only"])::after {
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+.row[data-pick]::before {
+  left: calc(-1 * var(--indent));
+  right: auto;
+  width: var(--pick-indent);
+  --border-guide-focus: var(--border-guide);
 }
 .bullet,
 .fold,
@@ -170,9 +196,22 @@ article > .note {
   left: -22px;
   width: 22px;
 }
+.fold:hover {
+  background: transparent;
+}
 .fold svg {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  stroke-width: 2;
+  border-radius: 50%;
+}
+.fold:is(:hover, :focus-visible) svg {
+  background: var(--surface-hover);
+  color: var(--ink-secondary);
+}
+.row[data-pick] .fold:is(:hover, :focus-visible) svg {
+  background: var(--bullet-ring);
 }
 .fold.open svg {
   transform: rotate(90deg);
@@ -185,7 +224,7 @@ article > .note {
 .dots svg {
   width: 16px;
 }
-.row:is(:hover, :focus-within) .dots,
+.row:hover .dots,
 .dots:focus-visible {
   opacity: 1;
 }
@@ -479,12 +518,16 @@ a {
   }
   .row {
     --step: 23px;
-    --indent: calc(min(var(--depth), 6) * var(--step));
+    --depth-limit: 6;
     padding-block: 5px;
     min-height: 38px;
   }
   .row.group {
+    --group-gap: 10px;
     padding-top: 15px;
+  }
+  .row.group[data-index="0"] {
+    padding-top: 2px;
   }
   .title,
   h1 {
@@ -507,8 +550,7 @@ a {
   .fold svg {
     background: var(--surface-paper);
   }
-  .row.picked .fold,
-  .row.picked .fold svg {
+  .row[data-pick] .fold svg {
     background: transparent;
   }
   .tag {

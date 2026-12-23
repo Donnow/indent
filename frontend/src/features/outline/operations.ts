@@ -178,24 +178,51 @@ export function createOperations(app: OperationState) {
     app.render();
   }
 
-  function selected(i: number) {
-    return (
-      app.selection &&
-      i >= Math.min(app.selection.a, app.selection.b) &&
-      i <= Math.max(app.selection.a, app.selection.b)
-    );
+  // Virtual rows can mount out of order, so derive corners from logical indices.
+  function selectionPart(i: number) {
+    if (!app.selection) return;
+    const { a, b } = app.selection;
+    const start = Math.min(a, b),
+      end = Math.max(a, b);
+    if (i < start || i > end) return;
+    if (start === end) return "only";
+    if (i === start) return "start";
+    if (i === end) return "end";
+    return "middle";
+  }
+
+  // In preorder the shallowest selected depth is on the last row's
+  // ancestor chain. Skip entire sibling subtrees, including unmounted rows.
+  function selectionDepth(a: number, b: number) {
+    const start = Math.min(a, b);
+    let item = app.list.items[Math.max(a, b)];
+    while (item.d > 0) {
+      const parent = app.positions.get(app.get(item.id).p);
+      if (parent == null || parent < start) break;
+      item = app.list.items[parent];
+    }
+    return item.d;
   }
 
   function select(a?: number, b?: number) {
-    app.selection =
+    const next =
       a == null
         ? null
         : { a, b: Math.max(0, Math.min(b, app.list.items.length - 1)) };
-    for (const [i, row] of app.list.mounted)
-      row.classList.toggle("picked", !!selected(i));
+    if (next?.a === app.selection?.a && next?.b === app.selection?.b) return;
+    app.selection = next;
+    const style = app.list.container.style;
+    if (next)
+      style.setProperty("--pick-depth", String(selectionDepth(next.a, next.b)));
+    else style.removeProperty("--pick-depth");
+    for (const [i, row] of app.list.mounted) {
+      const part = selectionPart(i);
+      if (row.dataset.pick === part) continue;
+      if (part) row.dataset.pick = part;
+      else delete row.dataset.pick;
+    }
     if (app.selection) {
       const row = app.list.mount(app.selection.b);
-      row.classList.add("picked");
       row.scrollIntoView({ block: "nearest" });
       const e = document.activeElement;
       if (e instanceof HTMLTextAreaElement)
@@ -380,7 +407,7 @@ export function createOperations(app: OperationState) {
     indent,
     merge,
     duplicate,
-    selected,
+    selectionPart,
     select,
     deleteSelected,
     batchIndent,

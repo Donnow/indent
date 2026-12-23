@@ -70,6 +70,7 @@ export function createDialogs(app, ops, blocks) {
     );
     if (isPage) {
       opts.push(
+        ["bold", "规范中英文空格", () => ops.formatSpacing(x)],
         ["save", "导出与预览…", () => openExportDialog(app, x.id, "markdown")],
         ["left", "撤销", () => app.restore()],
         ["right", "重做", () => app.restore(true)],

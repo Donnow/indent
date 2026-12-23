@@ -1,7 +1,11 @@
 import type { OperationState } from "../../../types/ui.d.ts";
 import type { Transaction } from "@indent/shared/domain/model.ts";
 import { make } from "@indent/shared/domain/model.ts";
-import { markdown } from "../../rendering/markdown.js";
+import {
+  INDENT_CLIPBOARD_MIME,
+  serializeClipboardNodes,
+} from "../../rendering/clipboard.ts";
+import { formatCjkSpacing } from "../../rendering/typography.ts";
 import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 
 export function createOperations(app: OperationState) {
@@ -321,16 +325,46 @@ export function createOperations(app: OperationState) {
         (ev) => {
           if (!app.selection || !app.page.contains(document.activeElement))
             return;
-          const text = roots()
-            .map((x) => markdown(app.model.walk(x.id)))
-            .join("\n");
+          const payload = serializeClipboardNodes(roots(), app.model);
           ev.preventDefault();
-          ev.clipboardData?.setData("text/plain", text);
-          ev.clipboardData?.setData("application/x-outline-md", text);
+          ev.clipboardData?.setData("text/plain", payload.plain);
+          ev.clipboardData?.setData("text/html", payload.html);
+          ev.clipboardData?.setData("application/x-outline-md", payload.plain);
+          ev.clipboardData?.setData(INDENT_CLIPBOARD_MIME, payload.indentJson);
           if (name === "cut") deleteSelected();
         },
         { signal },
       );
+  }
+
+  function formatSpacing(root: OutlineNode) {
+    let changed = 0;
+    app.change("规范中英文空格", ({ patch }) => {
+      for (const [node] of app.model.walk(root.id)) {
+        if (
+          node.lang != null ||
+          node.kind === "math" ||
+          node.kind === "divider"
+        )
+          continue;
+        const nextT = formatCjkSpacing(node.t);
+        const nextNote =
+          node.note !== undefined ? formatCjkSpacing(node.note) : undefined;
+        if (nextT !== node.t || nextNote !== node.note) {
+          patch(node.id, {
+            t: nextT,
+            ...(node.note !== undefined ? { note: nextNote } : {}),
+          });
+          changed++;
+        }
+      }
+    });
+    if (changed) {
+      app.render();
+      app.message(`已规范 ${changed} 处中英文空格`);
+    } else {
+      app.message("当前页面无需调整");
+    }
   }
 
   return {
@@ -352,5 +386,6 @@ export function createOperations(app: OperationState) {
     batchIndent,
     paste,
     bindSelectionEvents,
+    formatSpacing,
   };
 }

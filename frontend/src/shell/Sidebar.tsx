@@ -23,6 +23,13 @@ export function createSidebar(
 ) {
   let navHost: HTMLDivElement;
   const { title, saving, sync } = app.indicators;
+  const appEnv = import.meta.env.VITE_APP_ENV;
+  const envLabel =
+    appEnv && appEnv !== "production"
+      ? appEnv === "staging"
+        ? "测试环境"
+        : appEnv
+      : "";
   function Sidebar() {
     return (
       <>
@@ -51,6 +58,7 @@ export function createSidebar(
               <Icon name="panel" />
             </button>
           </div>
+          {envLabel && <div class="env-badge">{envLabel} · 数据与生产隔离</div>}
           <button
             class="side-search"
             title="搜索（⌘K）"

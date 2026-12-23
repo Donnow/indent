@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "start": "vite",
+    "start:staging": "VITE_APP_ENV=staging vite --port 58242",
     "build": "vite build",
+    "build:staging": "VITE_APP_ENV=staging vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit --noImplicitAny --checkJs false && tsc -p tsconfig.vite.json"
   },

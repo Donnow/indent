@@ -52,11 +52,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           APP_HOST: ${{ vars.APP_HOST }}
-          ACCESS_ISSUER: ${{ vars.ACCESS_ISSUER }}
-          ACCESS_AUD: ${{ vars.ACCESS_AUD }}
-          AI_AUD: ${{ vars.AI_AUD }}
-          AI_CLIENT_ID: ${{ secrets.AI_CLIENT_ID }}
-          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+          AI_ENABLED: ${{ vars.AI_ENABLED }}
+          AUTH_USERS: ${{ secrets.AUTH_USERS }}
           BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
           BACKUP_CERT: ${{ secrets.BACKUP_CERT }}
   backup:

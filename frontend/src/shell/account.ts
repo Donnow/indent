@@ -37,37 +37,62 @@ function loginScreen() {
     "p",
     "small",
     navigator.onLine
-      ? "使用已获邀请的账号访问私人笔记。"
+      ? "输入登录口令打开私人笔记。"
       : "此设备未开启离线访问，或授权已到期。请联网登录。",
   );
-  const button = el(
-    box,
-    "button",
-    "account-login",
-    "登录并打开笔记",
-    async () => {
-      button.disabled = true;
-      try {
-        const { id } = await accountRequest("login", {
-          label:
-            navigator.userAgent.match(
-              /iPhone|iPad|Android|Macintosh|Windows|Linux/,
-            )?.[0] || "浏览器",
-        });
-        acceptAccount(id);
-        forgetOffline();
-        localStorage.setItem("indent-active", id);
-        localStorage.removeItem(lockKey);
-        location.reload();
-      } catch {
-        hint.textContent = "登录未完成。请确认网络和邀请权限，或重新验证身份。";
-        button.disabled = false;
-      }
-    },
-  );
-  el(box, "button", "option", "重新验证 Cloudflare 身份", () =>
-    location.assign("/cdn-cgi/access/logout"),
-  );
+  const form = el(box, "form", "account-form");
+  form.method = "post";
+  const username = el(form, "input", "account-username");
+  username.type = "text";
+  username.name = "username";
+  username.autocomplete = "username";
+  username.value = "indent";
+  username.tabIndex = -1;
+  username.setAttribute("aria-hidden", "true");
+  const input = el(form, "input", "sync-input account-password");
+  input.type = "password";
+  input.name = "password";
+  input.autocomplete = "current-password";
+  input.placeholder = "输入登录口令";
+  input.required = true;
+  const button = el(form, "button", "account-login", "登录并打开笔记");
+  button.type = "submit";
+  if (navigator.onLine) queueMicrotask(() => input.focus());
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const password = input.value;
+    if (!password) {
+      hint.textContent = "请输入登录口令。";
+      input.focus();
+      return;
+    }
+    button.disabled = true;
+    input.disabled = true;
+    try {
+      const { id } = await accountRequest("login", {
+        password,
+        label:
+          navigator.userAgent.match(
+            /iPhone|iPad|Android|Macintosh|Windows|Linux/,
+          )?.[0] || "浏览器",
+      });
+      input.value = "";
+      acceptAccount(id);
+      forgetOffline();
+      localStorage.setItem("indent-active", id);
+      localStorage.removeItem(lockKey);
+      location.reload();
+    } catch (err) {
+      hint.textContent =
+        err instanceof Error && err.message
+          ? err.message
+          : "登录未完成。请检查口令或网络连接。";
+      button.disabled = false;
+      input.disabled = false;
+      input.focus();
+      input.select();
+    }
+  });
 }
 // An exclusive lease keeps another tab from queuing writes during removal.
 let release: () => Promise<void>;
@@ -193,11 +218,12 @@ export function guardAccount(app: AccountState, signal: AbortSignal) {
 }
 async function lock(app: AccountState) {
   await flush(app);
+  await accountRequest("logout").catch((): undefined => undefined);
   forgetOffline();
   localStorage.setItem(lockKey, crypto.randomUUID());
   app.sync.dispose();
   conceal();
-  location.assign("/cdn-cgi/access/logout");
+  location.reload();
 }
 async function exit(app: AccountState, remove: boolean) {
   if (!remove) return finishExit(app, false);
@@ -237,11 +263,11 @@ async function finishExit(app: AccountState, remove: boolean) {
       alert("清理失败，本地仍有数据");
       location.reload();
     };
-    req.onsuccess = () => location.assign("/cdn-cgi/access/logout");
+    req.onsuccess = () => location.reload();
     conceal();
   } else {
     conceal();
-    location.assign("/cdn-cgi/access/logout");
+    location.reload();
   }
 }
 export function accountPanel(app: AccountState) {
@@ -268,7 +294,7 @@ export function accountPanel(app: AccountState) {
   async function render() {
     list.replaceChildren();
     hint.textContent = "正在读取账号信息…";
-    button("锁定并重新验证身份", () => lock(app));
+    button("锁定并重新登录", () => lock(app));
     try {
       const me = await accountRequest("me");
       hint.textContent = me.email;

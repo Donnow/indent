@@ -1,6 +1,6 @@
 # 一格私人版部署与恢复
 
-默认只在本机运行。私人版给每个获邀账号分配一个独立笔记库，保留本地优先、首次同步确认和冲突处理。公网入口使用 `backend/src/cloud.ts`，配置模板是 `backend/wrangler.cloud.jsonc`。旧版 `worker.ts` 与 `schema.sql` 继续服务于共享密钥模式，两套入口不要混用。
+默认只在本机运行。私人版提供应用内口令登录与 30 天设备会话，给每个配置的账号分配独立笔记库，保留本地优先、首次同步确认和冲突处理。公网入口使用 `backend/src/cloud.ts`，配置模板是 `backend/wrangler.cloud.jsonc`。旧版 `worker.ts` 与 `schema.sql` 继续服务于共享密钥模式，两套入口不要混用。
 
 ## 离线验收
 
@@ -15,12 +15,19 @@ node scripts/backup.mjs --test
 node scripts/publish.mjs --test
 ```
 
-测试在回环地址上提供模拟 Access 身份和签名公钥，使用打包后的 Worker、临时 D1、隔离浏览器和测试证书。发布模拟仅执行 Wrangler dry-run。此测试不验证真实 Access 策略、MFA 挑战、线上 D1 容量、R2 权限或 GitHub 审批配置。
+测试使用打包后的 Worker、临时 D1、隔离浏览器和测试证书。发布模拟仅执行 Wrangler dry-run。此测试不验证线上 D1 容量、R2 权限或 GitHub 审批配置。
 
 ## 首次开通
 
-1. 在 Cloudflare 为同一账号准备两个独立 Worker 和两个**全新空白** D1，名称分别为 `indent-staging` 和 `indent-production`。首次可在控制台创建仅返回 403 的空 Worker 以获取域名。测试环境只用合成数据。不要重用旧同步库。
-2. 如没有域名，可先为相应 [workers.dev 地址开启 Access](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)。禁用版本预览地址，两个环境各自分配单独的应用和 AUD。确保 Access 覆盖整站与所有 API。在 Zero Trust 选择邮箱一次性验证码或现有身份提供方，Allow 精确匹配获邀邮箱，启用[独立 MFA](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/independent-mfa/)，不设 Bypass。不要只按邮箱域放行。先用无痕窗口实测未登录、非白名单和第二因素挑战。部署脚本不会代替管理员创建或检查这些控制台策略。
+1. 在 Cloudflare 为同一账号准备两个独立 Worker 和两个**全新空白** D1，名称分别为 `indent-staging` 和 `indent-production`。首次可在控制台创建空 Worker 以获取域名，禁用版本预览地址。测试环境只用合成数据，不要重用旧同步库。无需配置 Cloudflare Access。
+2. 在本机生成登录口令哈希（使用 PBKDF2-SHA256 100,000 次迭代，不要把明文口令存入仓库或配置）：
+
+```sh
+node scripts/hash-passcode.mjs you@example.com
+```
+
+命令会输出 `you@example.com:pbkdf2$100000$<salt>$<hash>`。如需多个独立账号，可分别生成后用逗号 `,` 拼接。更换某账号的口令哈希并重新发布后，该账号的既有设备会话会自动失效，笔记库数据保留。
+
 3. 以已授权的 Wrangler 在空库初始化一次。升级前先按下文备份，表结构变更应单独编写、试跑迁移。
 
 ```sh
@@ -41,19 +48,18 @@ openssl req -x509 -newkey rsa:3072 -keyout recovery.key -out recipient.pem -days
 | --- | --- | --- |
 | CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_API_TOKEN | 三个环境的 Secrets | 发布需对应 Worker 编辑、D1 查询与导出、指定 R2 桶读写权限。backup 仅需生产 D1 导出和生产备份桶读写 |
 | BACKUP_BUCKET、BACKUP_CERT | 三个环境的 Secrets | 桶名和 recipient.pem 全文。backup 与 production 使用同一生产备份目的地和证书 |
-| ALLOWED_EMAILS | 两个发布环境的 Secret | 仅填本人邮箱。以后邀请新用户时，Access 和此列表都需增加该地址，多个地址以逗号分隔 |
+| AUTH_USERS | 两个发布环境的 Secret | 由 `scripts/hash-passcode.mjs` 生成的 `email:pbkdf2$...` 凭据，多个账号以逗号分隔 |
 | APP_HOST | 两个发布环境的 Variable | 准确主机名，如 indent-staging.example.workers.dev，不带协议和路径 |
-| ACCESS_ISSUER、ACCESS_AUD | 两个发布环境的 Variables | 例如 https://example.cloudflareaccess.com 和各自 Access 应用的 Audience 标签 |
-| AI_AUD、AI_CLIENT_ID | 可选 Variable、Secret | 专用 Service Auth 应用的 AUD 和 Access 服务令牌客户端 ID。默认都留空 |
+| AI_ENABLED | 可选 Variable | 设为 `true` 时启用 `/api/ai` 只读入口，默认留空关闭 |
 
-本机可把登录白名单单独放在被 Git 忽略的 `backend/.env.private`。发布只从环境读取，不会自动上传此文件。不要把令牌、证书私钥、真实笔记或 SQL 导出写进仓库、日志、GitHub Artifacts 或前端构建变量。
+本机可把测试配置单独放在被 Git 忽略的 `backend/.env.private`。发布只从环境读取，不会自动上传此文件。不要把令牌、口令哈希、证书私钥、真实笔记或 SQL 导出写进仓库、日志、GitHub Artifacts 或前端构建变量。
 
 ## 发布与回滚
 
-- 最后才将仓库变量 `INDENT_CLOUD_ENABLED` 设为 `true`。保持关闭时不会执行任何远程发布或计划备份。启用后 main 的 CI 成功触发对应提交的 staging 发布。检查测试环境角标、拒绝未授权请求、双设备同步、撤销设备、离线编辑、冲突和备份解密。
+- 最后才将仓库变量 `INDENT_CLOUD_ENABLED` 设为 `true`。保持关闭时不会执行任何远程发布或计划备份。启用后 main 的 CI 成功触发对应提交的 staging 发布。检查测试环境角标、错误口令拦截、双设备同步、撤销设备、离线编辑、冲突和备份解密。
 - 正式发布在 Private Cloud 工作流选择 main，手动输入 `production`。脚本要求相同提交已成功执行测试环境流程，并由生产环境审核人放行。发布前脚本导出 D1，在临时 SQLite 中检查完整性、外键、版本、分片和每个账号的树结构，使用 CMS 加密并上传 R2，回读比对一致才发布。生产另在每天 19:27 UTC 调度备份。定期检查工作流最后成功时间与 R2 对象，调度不等于成功。
-- 线上用匿名浏览器检查首页和 /api/sync 被拦截，确认所有别名不可绕过，服务端没有记录笔记正文或授权头。小规模双设备和大附件均需在线验证。首次正式上传前从原浏览器导出完整 JSON，保留独立副本。在新站点登录，先导入 JSON，确认内容后选择「设备同步」连接空库。其他设备加入已有库时确认下载。应用不会主动复制旧站数据。
-- Worker 出现异常可从控制台回滚到已验收版本。回滚前确认兼容当前数据库。关闭自动发布，保留待同步内容和独立快照。若更换域名，请先同步并导出，再为新域名配置 Access，更新 APP_HOST、AUD，并停用旧入口。更换来源会隔离 IndexedDB。同一 Access 组织和同一用户标识可沿用原库，组织变更需要验证身份后显式迁移。
+- 线上用匿名浏览器检查未登录访问 `/api/sync` 与 `/api/account`（`me`）返回 401、错误口令被拒且连续失败触发 429 限流，确认服务端没有记录笔记正文或口令。小规模双设备和大附件均需在线验证。首次正式上传前从原浏览器导出完整 JSON，保留独立副本。在新站点登录后先导入 JSON，确认内容后选择「设备同步」连接空库。其他设备加入已有库时确认下载。应用不会主动复制旧站数据。
+- Worker 出现异常可从控制台回滚到已验收版本。回滚前确认兼容当前数据库。关闭自动发布，保留待同步内容和独立快照。若更换域名，请先同步并导出，再更新 `APP_HOST` 并停用旧入口。更换来源会隔离 IndexedDB。同一账号标识（`email`）可沿用原云端笔记库。
 - 备份恢复先下载到可信设备。在受保护的临时目录解密，先做离线试恢复，失败时丢弃输出。解密文件不能进入仓库。
 
 ```sh
@@ -65,7 +71,8 @@ node scripts/verify-backup.mjs /secure/path/restore.sql
 
 ## 安全边界
 
-- 登录由 Access 完成，应用验证签名、签发者、受众、有效期、身份类型和邮箱。独立的随机 HttpOnly 会话 Cookie 与这次 Access 身份绑定。退出或撤销设备后旧会话不能继续同步。已签发的 Access 身份更新时可能需要重新登录。设备丢失时同时从身份提供方和 Cloudflare 撤销身份。
+- 应用静态壳不含用户数据；所有 `/api/account`（除登录外）、`/api/sync`、`/api/ai` 请求均要求有效会话或授权令牌。
+- 口令在服务端以 PBKDF2-SHA256（100,000 次迭代）常数时间校验，并按客户端 IP 做登录失败限流。登录成功后签发 256 位随机 HttpOnly、Secure、SameSite=Strict 会话 Cookie（有效期 30 天），服务端仅保存 SHA-256 摘要。退出、撤销设备或更换 `AUTH_USERS` 中的口令哈希都会立即使对应旧会话失效。
 - 工作区菜单的「账号与设备」提供锁定、退出、管理设备、清理本机数据、离线启动和 AI 授权。清理要求已连接且没有待发批次，其他编辑标签页必须关闭。退出不会删除本地笔记。
 - PWA 仅缓存空壳和静态资源。授权私人设备后可在最近一次在线打开后的 24 小时内离线启动。离线时无法远程擦除或立即下发撤销。本地 IndexedDB 与云端应用读取的数据都是明文，未实现端到端加密。勿在共享浏览器启用离线启动。备份加密仅保护导出的备份。
 - 认证与同步走独立请求。输入仍写本机，登录过期保留待发队列。AI 服务默认关闭，启用方法见 [AI 只读接入](ai-mcp.md)。

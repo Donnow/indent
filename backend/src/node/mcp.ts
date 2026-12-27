@@ -24,13 +24,9 @@ if (endpoint) {
     url.hash ||
     dbPath ||
     jsonPath ||
-    !process.env.INDENT_AI_TOKEN ||
-    !process.env.CF_ACCESS_CLIENT_ID ||
-    !process.env.CF_ACCESS_CLIENT_SECRET
+    !process.env.INDENT_AI_TOKEN
   )
-    throw Error(
-      "远程只读 MCP 需要独立的 HTTPS 地址、授权令牌和 Access 服务凭据",
-    );
+    throw Error("远程只读 MCP 需要独立的 HTTPS 地址和授权令牌");
 }
 async function remote(input: string) {
   const response = await fetch(endpoint, {
@@ -40,8 +36,6 @@ async function remote(input: string) {
     headers: {
       "content-type": "application/json",
       Authorization: "Bearer " + process.env.INDENT_AI_TOKEN,
-      "CF-Access-Client-Id": process.env.CF_ACCESS_CLIENT_ID,
-      "CF-Access-Client-Secret": process.env.CF_ACCESS_CLIENT_SECRET,
     },
     body: input,
   });

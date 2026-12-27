@@ -34,25 +34,23 @@ const database = config.d1_databases[0];
 database.database_name = name;
 const vars = {
   APP_ORIGIN: "https://" + domain,
-  ACCESS_AUD: dry ? "test" : env.ACCESS_AUD,
-  ACCESS_ISSUER: dry
-    ? "https://example.cloudflareaccess.com"
-    : env.ACCESS_ISSUER,
-  AI_AUD: env.AI_AUD || "",
-  AI_CLIENT_ID: env.AI_CLIENT_ID || "",
+  AI_ENABLED: env.AI_ENABLED === "true" ? "true" : "",
 };
-assert.match(
-  vars.ACCESS_ISSUER,
-  /^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/,
-);
-assert.ok(vars.ACCESS_AUD && vars.ACCESS_AUD !== vars.AI_AUD);
-assert.equal(!!vars.AI_AUD, !!vars.AI_CLIENT_ID);
 config.vars = vars;
-const emails = dry ? "test@example.org" : env.ALLOWED_EMAILS;
+const users = dry
+  ? "test@example.org:pbkdf2$100000$" + "00".repeat(16) + "$" + "11".repeat(32)
+  : env.AUTH_USERS;
+const entries = users
+  ?.split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
 assert.ok(
-  emails
-    ?.split(",")
-    .every((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())),
+  entries?.length &&
+    entries.every((entry) =>
+      /^[^\s@:]+@[^\s@:]+\.[^\s@:]+:pbkdf2\$(?:[1-9]\d{4}|100000)\$[a-f0-9]{32,}\$[a-f0-9]{64}$/i.test(
+        entry,
+      ),
+    ),
 );
 if (!dry) {
   assert.equal(env.GITHUB_REF, "refs/heads/main");
@@ -74,7 +72,7 @@ const path = resolve(dir, "wrangler.jsonc"),
   secrets = resolve(dir, "private.json");
 try {
   writeFileSync(path, JSON.stringify(config));
-  writeFileSync(secrets, JSON.stringify({ ALLOWED_EMAILS: emails }), {
+  writeFileSync(secrets, JSON.stringify({ AUTH_USERS: users }), {
     mode: 0o600,
   });
   try {

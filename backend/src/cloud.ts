@@ -1,6 +1,5 @@
 // Deliberately separate from the local Bearer-token Worker.
-import type { JWTVerifyGetKey } from "jose";
-import { identity, type Settings } from "./cloud/access.ts";
+import type { Settings } from "./cloud/access.ts";
 import { userRequest, aiRequest, reject } from "./cloud/accounts.ts";
 import type { Database } from "./storage/repository.ts";
 import { readJsonBody, PayloadTooLarge } from "./http/body.ts";
@@ -8,16 +7,12 @@ export interface Bindings extends Settings {
   DB: Database;
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
-async function route(request: Request, env: Bindings, keys?: JWTVerifyGetKey) {
+async function route(request: Request, env: Bindings) {
   const url = new URL(request.url);
   if (url.origin !== env.APP_ORIGIN || url.protocol !== "https:" || !env.DB)
     return reject();
-  const ai = url.pathname === "/api/ai";
-  const user = await identity(request, env, ai, keys).catch((): null => null);
-  if (!user) return reject(401);
   if (!url.pathname.startsWith("/api/")) {
-    if (user.service || !["GET", "HEAD"].includes(request.method))
-      return reject();
+    if (!["GET", "HEAD"].includes(request.method)) return reject();
     return env.ASSETS.fetch(
       new Request(request.url, { method: request.method }),
     );
@@ -27,7 +22,7 @@ async function route(request: Request, env: Bindings, keys?: JWTVerifyGetKey) {
     request.headers.get("Content-Type")?.split(";")[0] !== "application/json"
   )
     return reject(405);
-  if (user.service === true)
+  if (url.pathname === "/api/ai")
     return aiRequest(env.DB, env, request, await readJsonBody(request, 65536));
   if (
     request.headers.get("Origin") !== env.APP_ORIGIN ||
@@ -37,19 +32,15 @@ async function route(request: Request, env: Bindings, keys?: JWTVerifyGetKey) {
   const sync = url.pathname === "/api/sync";
   return userRequest(
     env.DB,
-    user,
+    env,
     request,
     await readJsonBody(request, sync ? 96 * 1024 * 1024 : 8192),
     sync,
-    !!env.AI_AUD && !!env.AI_CLIENT_ID && env.AI_AUD !== env.ACCESS_AUD,
+    env.AI_ENABLED === "true",
   );
 }
-export async function cloud(
-  request: Request,
-  env: Bindings,
-  keys?: JWTVerifyGetKey,
-) {
-  const response = await route(request, env, keys).catch((err) =>
+export async function cloud(request: Request, env: Bindings) {
+  const response = await route(request, env).catch((err) =>
     reject(err instanceof PayloadTooLarge ? 413 : 500),
   );
   const headers = new Headers(response.headers);

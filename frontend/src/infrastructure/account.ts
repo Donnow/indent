@@ -55,18 +55,24 @@ export async function accountRequest<T = Account>(
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ ...fields, action }),
   });
-  if (
-    !response.ok ||
-    !response.headers.get("Content-Type")?.includes("application/json")
-  )
-    throw Object.assign(
-      Error(
-        response.status === 403
-          ? "当前账号或权限不匹配"
-          : "需要重新登录或检查网络",
-      ),
-      { auth: response.ok || [0, 401, 403].includes(response.status) },
-    );
+  const isJson = response.headers
+    .get("Content-Type")
+    ?.includes("application/json");
+  if (!response.ok || !isJson) {
+    let message =
+      response.status === 403
+        ? "当前账号或权限不匹配"
+        : response.status === 429
+          ? "尝试过于频繁，请稍后再试"
+          : "需要重新登录或检查网络";
+    if (isJson) {
+      const body = await response.json().catch((): null => null);
+      if (typeof body?.error === "string" && body.error) message = body.error;
+    }
+    throw Object.assign(Error(message), {
+      auth: (response.ok && !isJson) || [0, 401, 403].includes(response.status),
+    });
+  }
   const data = await response.json();
   if (action === "me" && owner && data.id !== owner)
     throw Object.assign(Error("账号已切换"), { auth: true });

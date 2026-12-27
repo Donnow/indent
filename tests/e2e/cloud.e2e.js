@@ -1,23 +1,19 @@
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { chromium } from "playwright-core";
-import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { createServer } from "node:http";
 import { readFileSync, globSync } from "node:fs";
 import { resolve, extname } from "node:path";
 import assert from "node:assert/strict";
-const issuer = "https://indent-test.cloudflareaccess.com";
+import { hashPasscode } from "../../scripts/hash-passcode.mjs";
+
 const origin = "https://private.test";
-const { publicKey, privateKey } = await generateKeyPair("RS256");
-const jwk = await exportJWK(publicKey);
-const jwt = (sub) =>
-  new SignJWT({ sub, email: sub + "@test.org", type: "app" })
-    .setProtectedHeader({ alg: "RS256", kid: "local" })
-    .setIssuedAt()
-    .setIssuer(issuer)
-    .setAudience("test")
-    .setExpirationTime("30m")
-    .sign(privateKey);
-let access = await jwt("first");
+const firstPass = "first-user-passcode-1234";
+const secondPass = "second-user-passcode-5678";
+const authUsers = [
+  `first@test.org:${hashPasscode(firstPass, 10000)}`,
+  `second@test.org:${hashPasscode(secondPass, 10000)}`,
+].join(",");
+
 const mf = new Miniflare(
   convertV4MiniflareOptions({
     cf: false,
@@ -26,17 +22,10 @@ const mf = new Miniflare(
     compatibilityDate: "2026-01-01",
     bindings: {
       APP_ORIGIN: origin,
-      ACCESS_ISSUER: issuer,
-      ACCESS_AUD: "test",
-      ALLOWED_EMAILS: "first@test.org,second@test.org",
+      AUTH_USERS: authUsers,
     },
     d1Databases: ["DB"],
     d1Persist: false,
-    outboundService: async (req) => {
-      if (req.url !== issuer + "/cdn-cgi/access/certs")
-        return new Response(null, { status: 403 });
-      return Response.json({ keys: [{ ...jwk, kid: "local" }] });
-    },
     serviceBindings: {
       ASSETS: async (req) => {
         const path = new URL(req.url).pathname;
@@ -64,12 +53,7 @@ const mf = new Miniflare(
   }),
 );
 const server = createServer(async (req, res) => {
-  if (req.url === "/cdn-cgi/access/logout") {
-    res.end("logged out");
-    return;
-  }
   const headers = new Headers(req.headers);
-  headers.set("Cf-Access-Jwt-Assertion", access);
   if (headers.get("Origin") === "http://" + req.headers.host)
     headers.set("Origin", origin);
   const chunks = [];
@@ -91,7 +75,17 @@ try {
       .filter((line) => line.startsWith("CREATE"))
       .join("\n"),
   );
-  assert.equal((await mf.dispatchFetch(origin + "/")).status, 401);
+  assert.equal((await mf.dispatchFetch(origin + "/")).status, 200);
+  assert.equal(
+    (
+      await mf.dispatchFetch(origin + "/api/sync", {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "head" }),
+      })
+    ).status,
+    401,
+  );
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = "http://127.0.0.1:" + server.address().port + "/";
   const executablePath =
@@ -109,12 +103,24 @@ try {
   const click = (text) => page.getByText(text, { exact: true }).click();
   const menu = () => page.locator("aside [title=工作区菜单]").click();
   const row = page.locator("article .row textarea").first();
-  const login = async () => {
+  const passwordInput = page.locator("input[name=password]");
+  const login = async (passcode) => {
     await page.goto(url);
+    await passwordInput.waitFor();
+    await passwordInput.fill(passcode);
     await click("登录并打开笔记");
     await row.waitFor();
   };
-  await login();
+  await page.goto(url);
+  await passwordInput.waitFor();
+  await passwordInput.fill("wrong-passcode");
+  await click("登录并打开笔记");
+  await page.getByText("口令不正确").waitFor();
+
+  await passwordInput.fill(firstPass);
+  await click("登录并打开笔记");
+  await row.waitFor();
+
   await row.fill("only on first device");
   await page.waitForFunction(
     () => document.querySelector("#status")?.textContent === "已保存",
@@ -153,14 +159,24 @@ try {
   assert.ok(
     cached.flat().length > 0 && !cached.flat().some((x) => x.includes("/api/")),
   );
-  const first = access;
-  access = await jwt("second");
-  await login();
+
+  // Switch to second account and verify isolation.
+  await menu();
+  await click("账号与设备");
+  await click("退出登录，保留本机笔记");
+  await passwordInput.waitFor();
+  await login(secondPass);
   assert.equal(await row.inputValue(), "");
-  access = first;
-  await login();
+
+  // Switch back to first account.
+  await menu();
+  await click("账号与设备");
+  await click("退出登录，保留本机笔记");
+  await passwordInput.waitFor();
+  await login(firstPass);
   assert.equal(await row.inputValue(), "pending offline");
   await page.getByText("已同步", { exact: true }).first().waitFor();
+
   const secondTab = await context.newPage();
   await secondTab.goto(url);
   await secondTab.locator("article .row").first().waitFor();
@@ -177,16 +193,13 @@ try {
   );
   await page.getByText("已同步", { exact: true }).first().waitFor();
   await click("移除此设备上的数据");
-  await page.waitForURL("**/cdn-cgi/access/logout").catch(async (err) => {
-    console.error(await page.locator("dialog").allTextContents());
-    throw err;
-  });
+  await passwordInput.waitFor();
   assert.equal(
     await page.evaluate(async () => (await indexedDB.databases()).length),
     1,
   );
   console.log(
-    "Private Worker, Access, D1 sync, offline restart, account switch and local removal passed",
+    "Private Worker, Passcode Auth, D1 sync, offline restart, account switch and local removal passed",
   );
 } finally {
   await browser?.close();

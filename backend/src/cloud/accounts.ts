@@ -3,24 +3,39 @@ import { Outline } from "@indent/shared/domain/model.ts";
 
 import { createAiReader, handleMcpRequest } from "../ai/reader.ts";
 import { syncRepository, type Database } from "../storage/repository.ts";
-import { allowed, hash, type Settings } from "./access.ts";
+import {
+  allowed,
+  clearFailures,
+  findUser,
+  hash,
+  isRateLimited,
+  randomToken,
+  recordFailure,
+  verifyPasscode,
+  type Settings,
+} from "./access.ts";
 import { syncResponse } from "../sync/route.ts";
 
-export type Account = {
-  email: string;
-  subject: string;
-  login: string;
-  expires: number;
-};
-export function reject(status = 403) {
-  return Response.json(
-    { error: status === 401 ? "请重新登录" : "请求被拒绝" },
-    { status },
-  );
+export const SESSION_DAYS = 30;
+const SESSION_MAX_AGE = SESSION_DAYS * 86400;
+const SESSION_MS = SESSION_MAX_AGE * 1000;
+
+export function reject(status = 403, message?: string) {
+  const fallback =
+    status === 401
+      ? "请重新登录"
+      : status === 429
+        ? "尝试过于频繁，请稍后再试"
+        : "请求被拒绝";
+  return Response.json({ error: message ?? fallback }, { status });
 }
 const label = z.string().trim().min(1).max(64);
 const action = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("login"), label }),
+  z.object({
+    action: z.literal("login"),
+    password: z.string().min(1).max(256),
+    label,
+  }),
   z.object({ action: z.literal("me") }),
   z.object({ action: z.literal("logout") }),
   z.object({ action: z.literal("revoke"), id: z.uuid() }),
@@ -42,13 +57,13 @@ function respond(value: object, token?: string) {
         "=" +
         token +
         "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=" +
-        (token ? 604800 : 0),
+        (token ? SESSION_MAX_AGE : 0),
     );
   return Response.json(value, { headers });
 }
 export async function userRequest(
   db: Database,
-  user: Account,
+  env: Settings,
   request: Request,
   body: unknown,
   sync: boolean,
@@ -58,70 +73,74 @@ export async function userRequest(
   if (!sync && !parsed.success) return reject(400);
   const cmd = sync ? undefined : parsed.data;
   const now = Date.now();
-  const { subject, email, login } = user;
   if (cmd?.action === "login") {
+    const client = request.headers.get("CF-Connecting-IP") || "unknown";
+    if (isRateLimited(client, now)) return reject(429);
+    const verified = await verifyPasscode(env, cmd.password);
+    if (!verified) {
+      recordFailure(client, now);
+      return reject(401, "口令不正确");
+    }
+    clearFailures(client);
     await db.batch([
       db
         .prepare(
           "INSERT OR IGNORE INTO accounts(id,subject,email,created) VALUES(?,?,?,?)",
         )
-        .bind(crypto.randomUUID(), subject, email, now),
+        .bind(crypto.randomUUID(), verified.subject, verified.email, now),
       db.prepare("DELETE FROM devices WHERE expires<=?").bind(now),
     ]);
-  }
-  const account = await db
-    .prepare("SELECT id FROM accounts WHERE subject=? AND email=?")
-    .bind(subject, email)
-    .first();
-  if (typeof account?.id !== "string") return reject(401);
-  const owner = account.id;
-  const secret = request.headers
-    .get("Cookie")
-    ?.match(/(?:^|;\s*)__Host-indent=([a-f0-9-]{36})(?:;|$)/)?.[1];
-  const device = secret
-    ? await db
-        .prepare(
-          "SELECT id FROM devices WHERE owner=? AND digest=? AND revoked=0 AND expires>? AND login=?",
-        )
-        .bind(owner, await hash(secret), now, login)
-        .first()
-    : null;
-  if (cmd?.action === "login" && !device) {
-    const token = crypto.randomUUID(),
+    const account = await db
+      .prepare("SELECT id FROM accounts WHERE subject=? AND email=?")
+      .bind(verified.subject, verified.email)
+      .first();
+    if (typeof account?.id !== "string") return reject(500);
+    const token = randomToken(),
       id = crypto.randomUUID();
     await db.batch([
       db
         .prepare(
-          "INSERT INTO devices(id,owner,digest,login,label,expires) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM devices WHERE owner=? AND login=? AND revoked=1)",
+          "INSERT INTO devices(id,owner,digest,login,label,expires) VALUES(?,?,?,?,?,?)",
         )
         .bind(
           id,
-          owner,
+          account.id,
           await hash(token),
-          login,
+          verified.version,
           cmd.label,
-          Math.min(user.expires, now + 604800000),
-          owner,
-          login,
+          now + SESSION_MS,
         ),
     ]);
-    if (
-      !(await db.prepare("SELECT id FROM devices WHERE id=?").bind(id).first())
-    )
-      return reject(401);
-    return respond({ id: owner, email, device: id }, token);
+    return respond(
+      { id: account.id, email: verified.email, device: id },
+      token,
+    );
   }
-  if (!device) return reject(401);
-  // Refuse stale browser tabs even if a different account has a valid cookie.
+  const secret = request.headers
+    .get("Cookie")
+    ?.match(/(?:^|;\s*)__Host-indent=([a-f0-9]{64})(?:;|$)/)?.[1];
+  if (!secret) return reject(401);
+  const session = await db
+    .prepare(
+      "SELECT d.id AS device, d.login AS login, a.id AS owner, a.email AS email FROM devices d JOIN accounts a ON a.id=d.owner WHERE d.digest=? AND d.revoked=0 AND d.expires>?",
+    )
+    .bind(await hash(secret), now)
+    .first();
   if (
-    request.headers.get("X-Indent-Account") !== owner &&
-    cmd?.action !== "me" &&
-    cmd?.action !== "login"
+    typeof session?.device !== "string" ||
+    typeof session.owner !== "string" ||
+    typeof session.email !== "string" ||
+    typeof session.login !== "string"
   )
+    return reject(401);
+  const user = await findUser(env, session.email);
+  if (!user || user.version !== session.login) return reject(401);
+  const owner = session.owner;
+  // Refuse stale browser tabs even if a different account has a valid cookie.
+  if (request.headers.get("X-Indent-Account") !== owner && cmd?.action !== "me")
     return reject();
   if (sync) return syncResponse(syncRepository(db, owner), body);
-  switch (cmd.action) {
-    case "login":
+  switch (cmd!.action) {
     case "me": {
       const devices = await db
         .prepare(
@@ -137,8 +156,8 @@ export async function userRequest(
         .all();
       return respond({
         id: owner,
-        email,
-        device: device.id,
+        email: session.email,
+        device: session.device,
         devices: devices.results,
         grants: grants.results,
         aiEnabled,
@@ -146,25 +165,23 @@ export async function userRequest(
     }
     case "logout":
     case "revoke": {
-      const id = cmd.action === "logout" ? device.id : cmd.id;
+      const id = cmd!.action === "logout" ? session.device : cmd!.id;
       await db.batch([
         db
-          .prepare(
-            "UPDATE devices SET revoked=1 WHERE owner=? AND login IN (SELECT login FROM devices WHERE owner=? AND id=?)",
-          )
-          .bind(owner, owner, id),
+          .prepare("UPDATE devices SET revoked=1 WHERE owner=? AND id=?")
+          .bind(owner, id),
       ]);
-      return respond({ ok: true }, id === device.id ? "" : undefined);
+      return respond({ ok: true }, id === session.device ? "" : undefined);
     }
     case "grant": {
       if (
         !aiEnabled ||
-        cmd.root === "home" ||
+        cmd!.root === "home" ||
         !(await db
           .prepare(
             "SELECT id FROM fragments WHERE owner=? AND id=? AND part=0 AND data!='null'",
           )
-          .bind(owner, cmd.root)
+          .bind(owner, cmd!.root)
           .first())
       )
         return reject();
@@ -178,9 +195,9 @@ export async function userRequest(
             crypto.randomUUID(),
             owner,
             await hash(token),
-            cmd.label,
-            cmd.root,
-            now + cmd.days * 86400000,
+            cmd!.label,
+            cmd!.root,
+            now + cmd!.days * 86400000,
           ),
       ]);
       return respond({ token });
@@ -189,7 +206,7 @@ export async function userRequest(
       await db.batch([
         db
           .prepare("DELETE FROM grants WHERE owner=? AND id=?")
-          .bind(owner, cmd.id),
+          .bind(owner, cmd!.id),
       ]);
       return respond({ ok: true });
   }
@@ -200,6 +217,7 @@ export async function aiRequest(
   request: Request,
   body: unknown,
 ) {
+  if (env.AI_ENABLED !== "true") return reject(401);
   const token = request.headers
     .get("Authorization")
     ?.match(/^Bearer ([a-f0-9-]{72})$/)?.[1];

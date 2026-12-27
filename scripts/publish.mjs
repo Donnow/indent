@@ -37,21 +37,6 @@ const vars = {
   AI_ENABLED: env.AI_ENABLED === "true" ? "true" : "",
 };
 config.vars = vars;
-const users = dry
-  ? "test@example.org:pbkdf2$100000$" + "00".repeat(16) + "$" + "11".repeat(32)
-  : env.AUTH_USERS;
-const entries = users
-  ?.split(",")
-  .map((value) => value.trim())
-  .filter(Boolean);
-assert.ok(
-  entries?.length &&
-    entries.every((entry) =>
-      /^[^\s@:]+@[^\s@:]+\.[^\s@:]+:pbkdf2\$(?:[1-9]\d{4}|100000)\$[a-f0-9]{32,}\$[a-f0-9]{64}$/i.test(
-        entry,
-      ),
-    ),
-);
 if (!dry) {
   assert.equal(env.GITHUB_REF, "refs/heads/main");
   assert.equal(env.VITE_APP_ENV, stage);
@@ -64,26 +49,27 @@ if (!dry) {
   assert.equal(info.name, name);
   assert.match(info.uuid, /^[a-f0-9-]{36}$/);
   database.database_id = info.uuid;
+  const check = JSON.parse(
+    run(
+      "d1",
+      "execute",
+      name,
+      "--remote",
+      "--json",
+      "--command",
+      "SELECT count(*) AS admins, (SELECT login FROM grants LIMIT 0) AS schema_check FROM accounts WHERE role='admin' AND enabled=1 AND password_hash IS NOT NULL AND auth_version IS NOT NULL AND username IS NOT NULL",
+    ),
+  );
+  assert.ok(check[0]?.results?.[0]?.admins > 0, "请先迁移账号并初始化管理员");
   backup(stage);
 }
 mkdirSync("backend/.wrangler", { recursive: true });
 const dir = mkdtempSync(resolve("backend/.wrangler/release-"));
-const path = resolve(dir, "wrangler.jsonc"),
-  secrets = resolve(dir, "private.json");
+const path = resolve(dir, "wrangler.jsonc");
 try {
   writeFileSync(path, JSON.stringify(config));
-  writeFileSync(secrets, JSON.stringify({ AUTH_USERS: users }), {
-    mode: 0o600,
-  });
   try {
-    run(
-      "deploy",
-      "--config",
-      path,
-      "--secrets-file",
-      secrets,
-      ...(dry ? ["--dry-run"] : []),
-    );
+    run("deploy", "--config", path, ...(dry ? ["--dry-run"] : []));
   } catch {
     throw Error("Worker 发布检查失败，已隐藏配置和密钥输出");
   }

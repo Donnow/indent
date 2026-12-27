@@ -32,9 +32,8 @@ async function route(request: Request, env: Bindings) {
   const sync = url.pathname === "/api/sync";
   return userRequest(
     env.DB,
-    env,
     request,
-    await readJsonBody(request, sync ? 96 * 1024 * 1024 : 8192),
+    sync ? undefined : await readJsonBody(request, 8192),
     sync,
     env.AI_ENABLED === "true",
   );

@@ -28,10 +28,10 @@
 | 请求处理 | backend/src/app.ts、http/、auth.ts | 鉴权、来源、方法、包体限制、JSON、通知流 |
 | 同步命令 | backend/src/sync/ | schema 校验入站命令并推导类型，route 映射错误，service 判断版本和回执，storage 定义所需能力 |
 | 数据库存取 | backend/src/storage/、backend/schema.sql | SQL、分页、原子写入和按数据库隔离的缓存。表结构暂无迁移版本，改表前需补迁移方案 |
-| 私人账号与设备 | frontend/src/shell/account.ts、infrastructure/account.ts | 校验身份后打开对应 IndexedDB。界面负责退出和设备管理，网络层管理账号标识 |
-| 私人版 Worker | backend/src/cloud.ts、cloud/、cloud.sql | 独立的应用内口令鉴权和 30 天账号会话，按账号隔离版本、分片和回执。只在新库初始化 |
+| 私人账号与设备 | frontend/src/shell/account.ts、shell/users.ts、infrastructure/account.ts | 校验身份后打开对应 IndexedDB。界面负责改密、普通用户管理、退出和设备管理，网络层管理账号标识 |
+| 私人版 Worker | backend/src/cloud.ts、cloud/、cloud.sql | D1 账号、设备和 AI 授权按版本校验。新库用 cloud.sql，旧私人库按部署说明执行 cloud-accounts-v2.sql |
 | AI 阅读 | backend/src/ai/、node/mcp.ts | 两个入口复用只读工具和子树限制。文件和进程操作仅在 Node |
-| 私人版构建、发布与恢复 | scripts/、.github/workflows/private.yml | 以 npm run build:cloud 和 npm run test:cloud 额外验收，生产需手动发布 |
+| 私人版构建、发布与恢复 | scripts/、.github/workflows/private.yml | scripts/admin.mjs 管理初始化和恢复。以 npm run build:cloud 和 npm run test:cloud 额外验收，生产需手动发布 |
 | 验收 | 各包 tests/、根 tests/e2e/ | 每个包运行自己的 Vitest，后端另有 workerd 验收。跨端场景放根目录 |
 
 ## 3. 评审标准
@@ -117,6 +117,9 @@
 | 本文 | 规则、模块账本、迁移状态、验收门禁 | 增删规则、迁移模块、变更归属或验收方式时 |
 | [design.md](design.md) | 界面视觉气质、托盘纸卡布局、朱红边界与排版交互规范 | 调整布局、色板、图标或核心交互规范时 |
 | [architecture.md](architecture.md) | 现状与数据流：一次操作经过哪些模块 | 实际流程或入口变化时；不写规则 |
+| [auth-design.md](auth-design.md) | 私人账号、权限与凭据失效 | 鉴权或角色变化时 |
+| [private-cloud.md](private-cloud.md) | 私人版部署、迁移和灾备 | 运维流程变化时 |
+| [ai-mcp.md](ai-mcp.md) | 只读 MCP 接入 | 接入方式变化时 |
 | [sync.md](sync.md) | 同步协议 v1 的字段、时序和故障语义 | 协议或兼容性变化时 |
 | [README.md](../README.md) | 用户使用说明和命令 | 行为、操作方式或命令变化时 |
 | [agent.md](../agent.md) | 编码代理的开工与交付操作卡 | 仅流程顺序变化时；规则只引用本文 |

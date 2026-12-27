@@ -7,9 +7,8 @@ import { hashPasscode, resetRateLimit } from "../src/cloud/access.ts";
 const origin = "https://notes.example.org";
 const passA = "alpha-passcode-1234";
 const passB = "bravo-passcode-5678";
-const hashA = await hashPasscode(passA, 10000);
-const hashB = await hashPasscode(passB, 10000);
-const users = `a@test.org:${hashA},b@test.org:${hashB}`;
+const hashA = await hashPasscode(passA);
+const hashB = await hashPasscode(passB);
 
 let env: Bindings;
 let db: ReturnType<typeof sqlite>;
@@ -23,10 +22,28 @@ beforeEach(() => {
     .split("\n")
     .filter((s) => s.startsWith("CREATE")))
     db.prepare(statement).run();
+  for (const [name, hash, role] of [
+    ["alice", hashA, "admin"],
+    ["bravo", hashB, "user"],
+  ]) {
+    db.prepare(
+      "INSERT INTO accounts(id,subject,email,created,username,password_hash,role,enabled,auth_version) VALUES(?,?,?,0,?,?,?,1,?)",
+    )
+      .bind(
+        crypto.randomUUID(),
+        name,
+        name + "@test.org",
+        name,
+        hash,
+        role,
+        crypto.randomUUID(),
+      )
+      .run();
+  }
   env = {
     DB: db,
     APP_ORIGIN: origin,
-    AUTH_USERS: users,
+
     AI_ENABLED: "true",
     ASSETS: {
       async fetch() {
@@ -57,7 +74,12 @@ function call(
 }
 async function login(password: string, ip = "198.51.100.1") {
   const res = await call(
-    { action: "login", password, label: "test" },
+    {
+      action: "login",
+      username: password === passB ? "bravo" : "alice",
+      password,
+      label: "test",
+    },
     "/api/account",
     { "CF-Connecting-IP": ip },
   );
@@ -82,11 +104,25 @@ it("serves the static shell and enforces passcode, origin, account header and ra
 
   for (const password of ["wrong", "alpha-passcode-123", " "]) {
     expect(
-      (await call({ action: "login", password, label: "test" })).status,
+      (
+        await call({
+          action: "login",
+          username: "alice",
+          password,
+          label: "test",
+        })
+      ).status,
     ).toBe(401);
   }
   expect(
-    (await call({ action: "login", password: "", label: "test" })).status,
+    (
+      await call({
+        action: "login",
+        username: "alice",
+        password: "",
+        label: "test",
+      })
+    ).status,
   ).toBe(400);
 
   // Rate-limit repeated failures per client IP without blocking other IPs.
@@ -94,7 +130,12 @@ it("serves the static shell and enforces passcode, origin, account header and ra
     expect(
       (
         await call(
-          { action: "login", password: "bad", label: "test" },
+          {
+            action: "login",
+            username: "alice",
+            password: "bad",
+            label: "test",
+          },
           "/api/account",
           {
             "CF-Connecting-IP": "203.0.113.9",
@@ -106,7 +147,7 @@ it("serves the static shell and enforces passcode, origin, account header and ra
   expect(
     (
       await call(
-        { action: "login", password: passA, label: "test" },
+        { action: "login", username: "alice", password: passA, label: "test" },
         "/api/account",
         {
           "CF-Connecting-IP": "203.0.113.9",
@@ -190,7 +231,15 @@ it("isolates revisions, data, replay receipts, single-device revocation and pass
 
   // Rotating passcode invalidates old sessions while preserving the account ID and notes.
   const rotatedPass = "alpha-rotated-9999";
-  env.AUTH_USERS = `a@test.org:${await hashPasscode(rotatedPass, 10000)},b@test.org:${hashB}`;
+  expect(
+    (
+      await a.request({
+        action: "password",
+        current: passA,
+        password: rotatedPass,
+      })
+    ).status,
+  ).toBe(200);
   expect((await a.request({ action: "me" })).status).toBe(401);
   const relogin = await login(rotatedPass);
   expect(relogin.id).toBe(a.id);
@@ -238,9 +287,9 @@ it("gates /api/ai behind AI_ENABLED and a live scoped AI capability", async () =
   env.AI_ENABLED = "";
   expect((await ai("branch")).status).toBe(401);
   env.AI_ENABLED = "true";
-  env.AUTH_USERS = `b@test.org:${hashB}`;
+  db.prepare("UPDATE accounts SET enabled=0 WHERE username='alice'").run();
   expect((await ai("branch")).status).toBe(401);
-  env.AUTH_USERS = users;
+  db.prepare("UPDATE accounts SET enabled=1 WHERE username='alice'").run();
   await a.request({ action: "remove", id: grant.id });
   expect((await ai("branch")).status).toBe(401);
 });
@@ -266,4 +315,124 @@ it("stops sync and AI reads when the device and grant expire", async () => {
       })
     ).status,
   ).toBe(401);
+});
+
+it("restricts management to admins and never exposes stored credentials", async () => {
+  const admin = await login(passA),
+    user = await login(passB);
+  const create = {
+    action: "create",
+    username: "Third",
+    email: "Third@example.org",
+    password: passA,
+    role: "admin",
+  };
+  for (const cmd of [
+    create,
+    { action: "users" },
+    { action: "reset", id: admin.id, password: passB },
+    { action: "enable", id: user.id, enabled: false },
+  ]) {
+    expect((await call(cmd)).status).toBe(401);
+    expect((await user.request(cmd)).status).toBe(403);
+  }
+  expect((await admin.request({ ...create, password: "short" })).status).toBe(
+    400,
+  );
+  expect((await admin.request(create)).status).toBe(200);
+  expect(
+    (
+      await admin.request({
+        ...create,
+        username: "third",
+        email: "different@test.org",
+      })
+    ).status,
+  ).toBe(409);
+  expect(
+    (await admin.request({ ...create, username: "different" })).status,
+  ).toBe(409);
+  const { users } = await (await admin.request({ action: "users" })).json();
+  expect(users).toHaveLength(3);
+  expect(users).toContainEqual({
+    id: expect.any(String),
+    role: "user",
+    email: "third@example.org",
+    username: "third",
+    enabled: 1,
+  });
+  expect(JSON.stringify(users)).not.toMatch(/password|pbkdf2|auth_version/);
+  expect(
+    (await admin.request({ action: "enable", id: admin.id, enabled: false }))
+      .status,
+  ).toBe(409);
+  expect(
+    (await admin.request({ action: "reset", id: admin.id, password: passB }))
+      .status,
+  ).toBe(409);
+  expect(
+    (
+      await user.request({
+        action: "password",
+        current: "wrong",
+        password: passA,
+      })
+    ).status,
+  ).toBe(400);
+  expect((await user.request({ action: "me" })).status).toBe(200);
+});
+it("keeps notes and permanently expires devices and AI grants across disable, re-enable and password reset", async () => {
+  const admin = await login(passA),
+    user = await login(passB);
+  await user.sync(push(user.id, "saved"));
+  const { token } = await (
+    await user.request({
+      action: "grant",
+      label: "reader",
+      root: "branch",
+      days: 1,
+    })
+  ).json();
+  const ai = () =>
+    call({ jsonrpc: "2.0", id: 1, method: "tools/list" }, "/api/ai", {
+      Authorization: "Bearer " + token,
+    });
+  expect((await ai()).status).toBe(200);
+  const enable = (enabled: boolean) =>
+    admin.request({ action: "enable", id: user.id, enabled });
+  expect((await enable(false)).status).toBe(200);
+  const attempt = (password: string) =>
+    call({ action: "login", username: "BRAVO", label: "test", password });
+  expect((await attempt(passB)).status).toBe(401);
+  expect((await enable(true)).status).toBe(200);
+  expect((await ai()).status).toBe(401);
+  expect((await user.sync({ action: "head" })).status).toBe(401);
+  const active = await login(passB);
+  expect(
+    (await (await active.request({ action: "me" })).json()).grants,
+  ).toEqual([]);
+  expect(
+    (await admin.request({ action: "reset", id: user.id, password: passA }))
+      .status,
+  ).toBe(200);
+  expect((await active.request({ action: "me" })).status).toBe(401);
+  expect((await attempt(passB)).status).toBe(401);
+  expect((await (await attempt(passA)).json()).id).toBe(user.id);
+  expect(
+    db.prepare("SELECT rev FROM revisions WHERE owner=?").bind(user.id).first()
+      ?.rev,
+  ).toBe(1);
+});
+it("rejects anonymous sync before consuming a large request", async () => {
+  const req = new Request(origin + "/api/sync", {
+    method: "POST",
+    headers: {
+      Origin: origin,
+      "Content-Type": "application/json",
+      "Content-Length": "110000000",
+    },
+    body: "{}",
+  });
+  expect((await cloud(req, env)).status).toBe(401);
+  expect(req.bodyUsed).toBe(false);
 });

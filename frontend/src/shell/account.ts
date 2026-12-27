@@ -9,6 +9,7 @@ import {
   acceptAccount,
   trustedOffline,
 } from "../infrastructure/account.ts";
+import { editPassword, userPanel } from "./users.ts";
 import { dialog, el } from "../ui/dom.js";
 import type { AppState } from "../../types/ui.d.ts";
 type AccountState = Pick<
@@ -27,49 +28,50 @@ type AccountState = Pick<
 const lockKey = "indent-locked";
 function loginScreen() {
   document.querySelector("aside").classList.add("off");
+  document.body.classList.add("account-entry");
   document.title = "登录 · 一格";
   const main = document.querySelector("article");
   main.replaceChildren();
   const box = el(main, "section", "account-gate");
-  el(box, "h1", "", "一格");
+  el(box, "h1", "", "一格 · Indent");
   const hint = el(
     box,
     "p",
     "small",
     navigator.onLine
-      ? "输入登录口令打开私人笔记。"
+      ? "登录你的私人笔记"
       : "此设备未开启离线访问，或授权已到期。请联网登录。",
   );
+  hint.setAttribute("role", "status");
   const form = el(box, "form", "account-form");
   form.method = "post";
-  const username = el(form, "input", "account-username");
+  const username = el(el(form, "label", "", "用户名"), "input", "sync-input");
   username.type = "text";
   username.name = "username";
   username.autocomplete = "username";
-  username.value = "indent";
-  username.tabIndex = -1;
-  username.setAttribute("aria-hidden", "true");
-  const input = el(form, "input", "sync-input account-password");
+  username.required = true;
+  username.maxLength = 32;
+  username.autocapitalize = "none";
+  username.spellcheck = false;
+  const input = el(el(form, "label", "", "密码"), "input", "sync-input");
   input.type = "password";
   input.name = "password";
   input.autocomplete = "current-password";
-  input.placeholder = "输入登录口令";
+  input.maxLength = 256;
   input.required = true;
   const button = el(form, "button", "account-login", "登录并打开笔记");
   button.type = "submit";
-  if (navigator.onLine) queueMicrotask(() => input.focus());
+  if (navigator.onLine) queueMicrotask(() => username.focus());
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const password = input.value;
-    if (!password) {
-      hint.textContent = "请输入登录口令。";
-      input.focus();
-      return;
-    }
+    if (button.disabled) return;
     button.disabled = true;
+    username.disabled = true;
     input.disabled = true;
     try {
       const { id } = await accountRequest("login", {
+        username: username.value,
         password,
         label:
           navigator.userAgent.match(
@@ -83,11 +85,13 @@ function loginScreen() {
       localStorage.removeItem(lockKey);
       location.reload();
     } catch (err) {
+      hint.classList.add("account-error");
       hint.textContent =
         err instanceof Error && err.message
           ? err.message
-          : "登录未完成。请检查口令或网络连接。";
+          : "登录未完成。请检查密码或网络连接。";
       button.disabled = false;
+      username.disabled = false;
       input.disabled = false;
       input.focus();
       input.select();
@@ -219,6 +223,9 @@ export function guardAccount(app: AccountState, signal: AbortSignal) {
 async function lock(app: AccountState) {
   await flush(app);
   await accountRequest("logout").catch((): undefined => undefined);
+  lockLocal(app);
+}
+function lockLocal(app: AccountState) {
   forgetOffline();
   localStorage.setItem(lockKey, crypto.randomUUID());
   app.sync.dispose();
@@ -297,7 +304,23 @@ export function accountPanel(app: AccountState) {
     button("锁定并重新登录", () => lock(app));
     try {
       const me = await accountRequest("me");
-      hint.textContent = me.email;
+      if (!d.open) return;
+      hint.textContent =
+        me.username +
+        " · " +
+        (me.role === "admin" ? "管理员" : "普通用户") +
+        " · " +
+        me.email;
+      button("修改密码", async () =>
+        editPassword(
+          async () => {
+            await flush(app);
+            if (app.sync.isBusy()) throw Error("同步中，请稍后再试");
+          },
+          () => lockLocal(app),
+        ),
+      );
+      if (me.role === "admin") button("用户管理", async () => userPanel());
       button("退出登录，保留本机笔记", () => exit(app, false));
       button("移除此设备上的数据", () => exit(app, true));
       const trusted = !!localStorage.getItem(offlineKey);

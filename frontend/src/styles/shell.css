@@ -532,8 +532,23 @@ header .alert {
     transition: none;
   }
 }
+.account-entry aside,
+.account-entry header {
+  display: none;
+}
+.account-entry main {
+  transition: none;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.account-entry article {
+  width: 100%;
+  padding: 32px 24px;
+}
 .account-gate {
-  margin: 12vh auto;
+  margin: 0 auto;
+  padding-bottom: 6vh;
   max-width: 360px;
 }
 .account-form {
@@ -542,19 +557,41 @@ header .alert {
   gap: 12px;
   margin-top: 20px;
 }
-.account-username {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  border: 0;
+.account-form label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-secondary);
 }
-.account-password {
-  width: 100%;
+.account-form .sync-input {
+  display: block;
   box-sizing: border-box;
+  margin: 5px 0 0;
+  min-width: 0;
+  font-size: 16px;
+  color: var(--ink-primary);
+}
+.account-form .sync-input:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 1px;
+}
+.account-gate .account-error,
+.account-panel .account-error {
+  color: var(--danger);
+  margin: 0;
+}
+.account-user {
+  padding: 12px 0;
+  border-top: 1px solid var(--border-divider);
+}
+.account-user p {
+  margin: 4px 0;
+}
+.account-user button {
+  padding: 6px 10px;
+  color: var(--accent-ink);
+}
+.account-user .account-disable {
+  color: var(--danger);
 }
 .account-login {
   align-self: flex-start;
@@ -562,6 +599,9 @@ header .alert {
   padding: 10px 18px;
   background: var(--ink-primary);
   color: var(--surface-paper);
+}
+.account-gate .account-login {
+  width: 100%;
 }
 .account-login:hover {
   background: var(--accent-ink);
@@ -573,4 +613,9 @@ header .alert {
 }
 .account-panel {
   overflow-wrap: anywhere;
+}
+/* Preserve focus restoration when a nested account form closes. */
+.account-panel:has(~ .account-panel[open]),
+.account-panel:has(~ .account-panel[open])::backdrop {
+  opacity: 0;
 }

@@ -4,9 +4,14 @@ export interface Device {
   label: string;
   expires: number;
 }
-export interface Account {
+export interface UserSummary {
   id: string;
+  username: string;
   email: string;
+  role: "admin" | "user";
+  enabled: 0 | 1;
+}
+export interface Account extends Omit<UserSummary, "enabled"> {
   device: string;
   devices: Device[];
   aiEnabled: boolean;

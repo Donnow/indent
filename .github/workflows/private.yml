@@ -53,7 +53,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           APP_HOST: ${{ vars.APP_HOST }}
           AI_ENABLED: ${{ vars.AI_ENABLED }}
-          AUTH_USERS: ${{ secrets.AUTH_USERS }}
           BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
           BACKUP_CERT: ${{ secrets.BACKUP_CERT }}
   backup:

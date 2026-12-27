@@ -44,7 +44,7 @@ export function backup(stage, selfTest = false) {
         sql,
         readFileSync("backend/cloud.sql", "utf8") +
           `
-    INSERT INTO accounts VALUES ('u','id','test@example.org',1);
+    INSERT INTO accounts(id,subject,email,created) VALUES ('u','id','test@example.org',1);
     INSERT INTO revisions VALUES ('u',1,'op',1);
     INSERT INTO fragments VALUES ('u','home',0,'{"id":"home","p":null,"t":"仅测试","c":[]}',1);`,
       );

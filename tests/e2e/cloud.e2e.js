@@ -4,16 +4,11 @@ import { createServer } from "node:http";
 import { readFileSync, globSync } from "node:fs";
 import { resolve, extname } from "node:path";
 import assert from "node:assert/strict";
-import { hashPasscode } from "../../scripts/hash-passcode.mjs";
+import { accountSQL } from "../../scripts/admin.mjs";
 
 const origin = "https://private.test";
 const firstPass = "first-user-passcode-1234";
 const secondPass = "second-user-passcode-5678";
-const authUsers = [
-  `first@test.org:${hashPasscode(firstPass, 10000)}`,
-  `second@test.org:${hashPasscode(secondPass, 10000)}`,
-].join(",");
-
 const mf = new Miniflare(
   convertV4MiniflareOptions({
     cf: false,
@@ -22,7 +17,6 @@ const mf = new Miniflare(
     compatibilityDate: "2026-01-01",
     bindings: {
       APP_ORIGIN: origin,
-      AUTH_USERS: authUsers,
     },
     d1Databases: ["DB"],
     d1Persist: false,
@@ -75,6 +69,17 @@ try {
       .filter((line) => line.startsWith("CREATE"))
       .join("\n"),
   );
+  await db.exec(
+    (
+      await accountSQL(
+        "create",
+        "first",
+        "first@test.org",
+        undefined,
+        firstPass,
+      )
+    ).sql,
+  );
   assert.equal((await mf.dispatchFetch(origin + "/")).status, 200);
   assert.equal(
     (
@@ -104,23 +109,64 @@ try {
   const menu = () => page.locator("aside [title=工作区菜单]").click();
   const row = page.locator("article .row textarea").first();
   const passwordInput = page.locator("input[name=password]");
-  const login = async (passcode) => {
+  const usernameInput = page.locator("input[name=username]");
+  const login = async (passcode, name = "first") => {
     await page.goto(url);
     await passwordInput.waitFor();
+    await usernameInput.fill(name);
     await passwordInput.fill(passcode);
     await click("登录并打开笔记");
     await row.waitFor();
   };
   await page.goto(url);
   await passwordInput.waitFor();
+  for (const [width, height] of [
+    [1280, 800],
+    [930, 720],
+    [390, 844],
+    [320, 750],
+  ]) {
+    await page.setViewportSize({ width, height });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  await usernameInput.fill("first");
   await passwordInput.fill("wrong-passcode");
   await click("登录并打开笔记");
-  await page.getByText("口令不正确").waitFor();
+  await page.getByText("用户名或密码不正确").waitFor();
 
+  await page.setViewportSize({ width: 1280, height: 800 });
   await passwordInput.fill(firstPass);
   await click("登录并打开笔记");
   await row.waitFor();
 
+  const topDialog = page.locator("dialog[open]").last();
+  const fillNew = async (password) => {
+    await topDialog.getByLabel("新密码", { exact: true }).fill(password);
+    await topDialog.getByLabel("确认新密码").fill(password);
+  };
+  await menu();
+  await click("账号与设备");
+  await click("用户管理");
+  await click("创建用户");
+  await topDialog.getByLabel("用户名").fill("second");
+  await topDialog.getByLabel("邮箱").fill("second@test.org");
+  await fillNew(firstPass);
+  await click("确认创建");
+  await page.getByText("已创建 second").waitFor();
+  await click("停用");
+  await page.getByText("已停用 second").waitFor();
+  await click("启用");
+  await page.getByText("已启用 second").waitFor();
+  await click("重置密码");
+  await fillNew(secondPass);
+  await click("确认重置");
+  await page.getByText("已重置 second 的密码").waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   await row.fill("only on first device");
   await page.waitForFunction(
     () => document.querySelector("#status")?.textContent === "已保存",
@@ -165,9 +211,19 @@ try {
   await click("账号与设备");
   await click("退出登录，保留本机笔记");
   await passwordInput.waitFor();
-  await login(secondPass);
+  await login(secondPass, "second");
   assert.equal(await row.inputValue(), "");
 
+  await menu();
+  await click("账号与设备");
+  await click("修改密码");
+  assert.equal(await page.getByText("用户管理", { exact: true }).count(), 0);
+  await topDialog.getByLabel("当前密码").fill(secondPass);
+  const changed = "changed-second-password";
+  await fillNew(changed);
+  await click("保存并重新登录");
+  await passwordInput.waitFor();
+  await login(changed, "second");
   // Switch back to first account.
   await menu();
   await click("账号与设备");
@@ -199,7 +255,7 @@ try {
     1,
   );
   console.log(
-    "Private Worker, Passcode Auth, D1 sync, offline restart, account switch and local removal passed",
+    "Private Worker, account administration, D1 sync, offline restart, account switch and local removal passed",
   );
 } finally {
   await browser?.close();

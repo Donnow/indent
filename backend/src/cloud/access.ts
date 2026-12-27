@@ -1,20 +1,8 @@
 export interface Settings {
   APP_ORIGIN: string;
-  AUTH_USERS: string;
   AI_ENABLED?: string;
 }
-export interface VerifiedUser {
-  email: string;
-  subject: string;
-  version: string;
-}
-interface Credential {
-  email: string;
-  encoded: string;
-  iterations: number;
-  salt: Uint8Array;
-  digest: Uint8Array;
-}
+const iterations = 100000;
 const encoder = new TextEncoder();
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const MAX_IP_FAILURES = 8;
@@ -59,83 +47,28 @@ async function derive(passcode: string, salt: Uint8Array, iterations: number) {
   );
   return new Uint8Array(bits);
 }
-export async function hashPasscode(
-  passcode: string,
-  iterations = 100000,
-  salt?: Uint8Array,
-) {
-  const bytes = salt ?? crypto.getRandomValues(new Uint8Array(16));
+export async function hashPasscode(passcode: string) {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
   const digest = await derive(passcode, bytes, iterations);
   return `pbkdf2$${iterations}$${toHex(bytes)}$${toHex(digest)}`;
 }
-export function parseUsers(raw?: string): Credential[] {
-  if (!raw) return [];
-  const seen = new Set<string>();
-  const out: Credential[] = [];
-  for (const part of raw.split(",")) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-    const colon = trimmed.indexOf(":");
-    if (colon <= 0) return [];
-    const email = trimmed.slice(0, colon).trim().toLowerCase();
-    const encoded = trimmed.slice(colon + 1).trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || seen.has(email)) return [];
-    const segments = encoded.split("$");
-    if (segments.length !== 4 || segments[0] !== "pbkdf2") return [];
-    const iterations = Number(segments[1]);
-    if (
-      !Number.isInteger(iterations) ||
-      iterations < 10000 ||
-      iterations > 100000
-    )
-      return [];
-    const salt = fromHex(segments[2]);
-    const digest = fromHex(segments[3]);
-    if (!salt || salt.length < 16 || !digest || digest.length !== 32) return [];
-    seen.add(email);
-    out.push({ email, encoded, iterations, salt, digest });
-  }
-  return out;
-}
-export async function findUser(
-  env: Settings,
-  email: string,
-): Promise<VerifiedUser | null> {
-  const target = email.trim().toLowerCase();
-  const entry = parseUsers(env.AUTH_USERS).find((u) => u.email === target);
-  if (!entry) return null;
-  return {
-    email: entry.email,
-    subject: "local:" + entry.email,
-    version: await hash(entry.encoded),
-  };
-}
-export function allowed(env: Settings, email: string) {
-  const target = email.trim().toLowerCase();
-  return !!target && parseUsers(env.AUTH_USERS).some((u) => u.email === target);
-}
-export async function verifyPasscode(
-  env: Settings,
-  passcode: string,
-): Promise<VerifiedUser | null> {
-  if (!passcode) return null;
-  const users = parseUsers(env.AUTH_USERS);
-  if (!users.length) return null;
-  let matched: Credential | null = null;
-  let count = 0;
-  for (const user of users) {
-    const derived = await derive(passcode, user.salt, user.iterations);
-    if (equalBytes(derived, user.digest)) {
-      matched = user;
-      count++;
-    }
-  }
-  if (count !== 1 || !matched) return null;
-  return {
-    email: matched.email,
-    subject: "local:" + matched.email,
-    version: await hash(matched.encoded),
-  };
+export async function verifyPasscode(encoded: unknown, password: string) {
+  // Keep missing accounts on the same expensive path as a wrong password.
+  const parts = typeof encoded === "string" ? encoded.split("$") : [];
+  const salt = fromHex(parts[2] ?? "");
+  const digest = fromHex(parts[3] ?? "");
+  const valid =
+    parts.length === 4 &&
+    parts[0] === "pbkdf2" &&
+    parts[1] === String(iterations) &&
+    salt?.length === 16 &&
+    digest?.length === 32;
+  const derived = await derive(
+    password,
+    valid ? salt : new Uint8Array(16),
+    iterations,
+  );
+  return valid && equalBytes(derived, digest);
 }
 export async function hash(secret: string) {
   const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(secret));

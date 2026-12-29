@@ -1,6 +1,5 @@
 name: Private Cloud
 on:
-  workflow_call:
   workflow_dispatch:
     inputs:
       confirm:
@@ -17,16 +16,14 @@ concurrency:
 jobs:
   publish:
     if: >-
-      vars.INDENT_CLOUD_ENABLED == 'true' &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/dev') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-      inputs.confirm == 'production'))
+      vars.INDENT_CLOUD_ENABLED == 'true' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && inputs.confirm == 'production'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
+    environment: production
     env:
-      DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
-      VITE_APP_ENV: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
+      DEPLOY_ENV: production
+      VITE_APP_ENV: production
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,13 +32,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Reject stale staging runs
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api "repos/$GITHUB_REPOSITORY/branches/dev" --jq .commit.sha)" = "$GITHUB_SHA"
       - name: Require the same commit to have passed staging
-        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

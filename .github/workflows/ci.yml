@@ -52,8 +52,37 @@ jobs:
 
   staging:
     needs: [check, e2e]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    permissions:
-      contents: read
-      deployments: read
-    uses: ./.github/workflows/private.yml
+    if: >-
+      vars.INDENT_CLOUD_ENABLED == 'true' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/dev'
+    concurrency:
+      group: indent-staging
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    env:
+      DEPLOY_ENV: staging
+      VITE_APP_ENV: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Reject stale staging runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/branches/dev" --jq .commit.sha)" = "$GITHUB_SHA"
+      - run: npm ci --ignore-scripts
+      - run: npm run build:cloud
+      - run: node scripts/publish.mjs
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          APP_HOST: ${{ vars.APP_HOST }}
+          AI_ENABLED: ${{ vars.AI_ENABLED }}
+          BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
+          BACKUP_CERT: ${{ secrets.BACKUP_CERT }}

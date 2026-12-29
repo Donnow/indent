@@ -30,7 +30,7 @@
 
 安装依赖后，分别进入 frontend/ 或 backend/ 执行 `npm start` 即可。网页默认离线可用，无需启动后端。
 
-编码代理的开工与交付顺序见 [agent.md](agent.md)。
+编码代理的开工与交付顺序见 [AGENTS.md](AGENTS.md)。
 
 前端采用 SolidJS、TypeScript 和 Vite。同步服务采用 Hono、Zod 和 SQLite / D1。沿用原 IndexedDB、JSON 备份格式和同步协议。
 

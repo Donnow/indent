@@ -38,7 +38,15 @@ const vars = {
 };
 config.vars = vars;
 if (!dry) {
-  assert.equal(env.GITHUB_REF, "refs/heads/main");
+  const production = stage === "production";
+  assert.equal(
+    env.GITHUB_REF,
+    production ? "refs/heads/main" : "refs/heads/dev",
+  );
+  assert.equal(
+    env.GITHUB_EVENT_NAME,
+    production ? "workflow_dispatch" : "push",
+  );
   assert.equal(env.VITE_APP_ENV, stage);
   assert.ok(
     readFileSync("frontend/dist-edge/index.html", "utf8").includes(

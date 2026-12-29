@@ -1,8 +1,16 @@
+import { readdirSync } from "node:fs";
 import ts from "typescript-eslint";
 import js from "@eslint/js";
 import globals from "globals";
 
-const features = ["editor", "outline", "sync", "backup"];
+const features = readdirSync(
+  new URL("./frontend/src/features/", import.meta.url),
+  {
+    withFileTypes: true,
+  },
+)
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
 const backendForbidden = ["frontend", "solid-js", "vite"];
 const frontendForbidden = ["backend", "node", "hono", "wrangler"];
 function boundary(folder, forbidden) {
@@ -26,7 +34,7 @@ function boundary(folder, forbidden) {
 }
 export default [
   {
-    ignores: ["dist/**", "node_modules/**", "vendor/**"],
+    ignores: ["**/dist/**", "**/dist-edge/**", "node_modules/**", "vendor/**"],
   },
   js.configs.recommended,
   ...ts.configs.recommended,
@@ -86,7 +94,9 @@ export default [
     boundary("frontend/src/features/" + name, [
       ...frontendForbidden,
       "shell",
-      ...features.filter((other) => other !== name),
+      ...features
+        .filter((other) => other !== name)
+        .map((other) => other.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
     ]),
   ),
   {

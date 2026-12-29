@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev' }}
 
 jobs:
   check:
@@ -49,3 +49,11 @@ jobs:
       - run: npm run test:cloud
       - run: node scripts/backup.mjs --test
       - run: node scripts/publish.mjs --test
+
+  staging:
+    needs: [check, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    permissions:
+      contents: read
+      deployments: read
+    uses: ./.github/workflows/private.yml

@@ -1,7 +1,7 @@
 import { readTable, tableMarkdown } from "@indent/shared/domain/table-data.js";
 import { formula } from "./formula.js";
 import { make } from "@indent/shared/domain/model.ts";
-import { spaceCjkHtml } from "./typography.ts";
+import { inlineTokens, spaceCjkHtml } from "./typography.ts";
 export const esc = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 export const fence = /^(`{3,})\s*([\w.+#-]*)\s*$/;
@@ -136,21 +136,20 @@ export function inline(text) {
   const heading = text.match(/^(#{1,3}) /);
   const s = esc(heading ? text.slice(heading[0].length) : text);
   const math = [];
-  const source = s.replace(
-    /\x60[^\x60]*\x60|(?<!\\)\$([^\n$]+?)\$/g,
-    (m, expr) => {
-      if (!expr) return m;
-      math.push(
-        formula(
-          expr
-            .replaceAll("&lt;", "<")
-            .replaceAll("&gt;", ">")
-            .replaceAll("&amp;", "&"),
-        ),
-      );
-      return "\u0000" + (math.length - 1) + "\u0000";
-    },
-  );
+  const source = s.replace(inlineTokens, (m) => {
+    if (m === "\\$") return "$";
+    if (!m.startsWith("$")) return m;
+    const expr = m.slice(1, -1);
+    math.push(
+      formula(
+        expr
+          .replaceAll("&lt;", "<")
+          .replaceAll("&gt;", ">")
+          .replaceAll("&amp;", "&"),
+      ),
+    );
+    return "\u0000" + (math.length - 1) + "\u0000";
+  });
   const html = source.replace(
     // eslint-disable-next-line no-control-regex
     /`([^`]+)`|\*\*(.+?)\*\*|~~(.+?)~~|==(.+?)==|\*([^*]+)\*|\[([^\]]+)\]\((https?:\/\/[^\s"<>\x00]+)\)|#[\w\u4e00-\u9fff]+/g,

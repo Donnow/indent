@@ -41,3 +41,44 @@ test("新块导出、层级与索引", () => {
   assert.equal(m.search("数据").size, 0);
   assert.match(inline("公式 $x^2$"), /katex/);
 });
+
+test("美元价格和不符合边界的行内公式保留为文本", () => {
+  for (const text of [
+    "黑五报价 $10.60（套餐 A）/ $18.66（套餐 B）→ 售罄",
+    "$10.60",
+    "$10-$20",
+    "$10/$20",
+    "$10和$20",
+    "$ x + y $",
+    "$ x$",
+    "$x $",
+    "$x$2",
+    "$x\ny$",
+    "$$",
+    "$$x$$",
+  ]) {
+    assert.equal(
+      inline(text).replaceAll('<span class="cjk-gap"></span>', ""),
+      text,
+    );
+  }
+});
+
+test("价格、转义美元和行内代码不干扰后续公式", () => {
+  for (const expr of ["x^2", "2x+3=5", "E = mc^2"]) {
+    const html = inline("价格 $10，公式 $" + expr + "$");
+    assert.ok(html.startsWith('价格 $10，公式 <span class="katex">'));
+    assert.ok(html.includes(">" + expr + "</annotation>"));
+  }
+  assert.equal(inline("\\$abc\\$"), "$abc$");
+  assert.equal(inline("$abc\\$"), "$abc$");
+  assert.equal(inline("`$x$ \\$y`"), "<code>$x$ \\$y</code>");
+  assert.equal(inline("$10和 `$x$`").endsWith("<code>$x$</code>"), true);
+  assert.deepEqual(
+    parse("$$x$$\n$$\ny\n$$").map((x) => [x.kind, x.t]),
+    [
+      ["math", "x"],
+      ["math", "y"],
+    ],
+  );
+});

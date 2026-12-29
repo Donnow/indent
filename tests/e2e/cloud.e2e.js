@@ -111,8 +111,8 @@ try {
   const passwordInput = page.locator("input[name=password]");
   const usernameInput = page.locator("input[name=username]");
   const login = async (passcode, name = "first") => {
-    await page.goto(url);
-    await passwordInput.waitFor();
+    // 退出或改密会触发应用刷新，等待登录表单，避免再次导航中断刷新。
+    await usernameInput.waitFor();
     await usernameInput.fill(name);
     await passwordInput.fill(passcode);
     await click("登录并打开笔记");
@@ -210,7 +210,6 @@ try {
   await menu();
   await click("账号与设备");
   await click("退出登录，保留本机笔记");
-  await passwordInput.waitFor();
   await login(secondPass, "second");
   assert.equal(await row.inputValue(), "");
 
@@ -222,13 +221,11 @@ try {
   const changed = "changed-second-password";
   await fillNew(changed);
   await click("保存并重新登录");
-  await passwordInput.waitFor();
   await login(changed, "second");
   // Switch back to first account.
   await menu();
   await click("账号与设备");
   await click("退出登录，保留本机笔记");
-  await passwordInput.waitFor();
   await login(firstPass);
   assert.equal(await row.inputValue(), "pending offline");
   await page.getByText("已同步", { exact: true }).first().waitFor();

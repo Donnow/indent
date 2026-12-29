@@ -95,6 +95,7 @@ export async function pull(
   expected?: number,
 ) {
   const parts = [];
+  let nodeViews: boolean;
   let offset = 0,
     rev = expected;
   do {
@@ -130,13 +131,14 @@ export async function pull(
         throw Error("同步分片无效");
       parts.push(part);
     }
+    nodeViews = data.nodeViews === 1;
     rev = data.rev;
     offset = data.next;
   } while (offset !== null);
   const delta = assemble(parts);
   for (const [id, node] of delta)
     if (node !== null && node?.id !== id) throw Error("同步节点编号异常");
-  return { rev, delta };
+  return { rev, delta, nodeViews };
 }
 
 export async function watchChanges(

@@ -1,4 +1,5 @@
 import { validate } from "./model.ts";
+import { asText } from "./node-table.ts";
 export const same = (a, b) =>
   a === b || JSON.stringify(a) === JSON.stringify(b);
 const conflict = Symbol("conflict");
@@ -174,6 +175,7 @@ export function reconcile(local, base, delta, choice) {
         !remote ||
         fields.includes("p") ||
         fields.includes("c") ||
+        fields.includes("view") ||
         (fields.includes("删除或类型变化") &&
           (local.p !== remote.p || !same(local.c, remote.c))),
     )
@@ -186,7 +188,7 @@ export function reconcile(local, base, delta, choice) {
     const copies = [];
     for (const item of conflicts) {
       const id = crypto.randomUUID();
-      next.set(id, {
+      const copy = {
         ...item.remote,
         id,
         p: "home",
@@ -196,7 +198,13 @@ export function reconcile(local, base, delta, choice) {
         note: ["同步冲突 · 远端副本", item.remote.note]
           .filter(Boolean)
           .join("\n"),
-      });
+      };
+      if (copy.property) {
+        copy.t = asText(copy);
+        delete copy.property;
+      }
+      if (copy.view) delete copy.view;
+      next.set(id, copy);
       copies.push(id);
       touched.add(id);
     }

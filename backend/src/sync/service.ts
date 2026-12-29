@@ -42,6 +42,13 @@ export async function executeSync(
 
   if (command.cursor !== state.rev) throw new Conflict();
   const rows = new Map(await repository.snapshot(state));
+  if (
+    !command.nodeViews &&
+    [...rows.values()].some(
+      (x) => x && typeof x === "object" && ("view" in x || "property" in x),
+    )
+  )
+    throw new InvalidBatch("此库已使用节点视图，请升级客户端后同步");
   const seen = new Set<string>();
   for (const [id, node] of command.entries) {
     if (seen.has(id)) throw new InvalidBatch("节点编号异常");

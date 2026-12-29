@@ -361,7 +361,10 @@ try {
     );
     await saved();
     console.log("100k import ms", Date.now() - start);
-    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.evaluate(() => {
+      const s = document.querySelector(".editor-scroll");
+      s.scrollTo(0, s.scrollHeight);
+    });
     await page.waitForFunction(() =>
       [...document.querySelectorAll(".row textarea")].some((e) =>
         e.value.endsWith("99999"),

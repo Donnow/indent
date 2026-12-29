@@ -1,3 +1,4 @@
+import { expandTables } from "@indent/shared/domain/node-table.ts";
 import { migrate } from "@indent/shared/domain/model.ts";
 import { parse } from "../../rendering/markdown.js";
 import { dialog, el } from "../../ui/dom.js";
@@ -17,7 +18,7 @@ export function createBackupDialogs(app) {
           else if (data.root) await app.replaceRows(migrate(data.root));
           else throw Error("不支持的备份格式");
         } else {
-          const rows = parse(text);
+          const rows = expandTables(parse(text));
           if (rows.length) {
             app.change("导入", ({ insert }) =>
               insert(app.current, app.here().c.length, rows),
@@ -48,10 +49,45 @@ export function createBackupDialogs(app) {
     );
     el(d, "button", "option", "导出当前完整备份", () => app.exportJSON());
     try {
+      const tables = [...app.model.rows.values()].filter(
+        (x) => x.kind === "table",
+      );
+      if (tables.length)
+        el(
+          d,
+          "button",
+          "option",
+          "备份并升级旧表格（" + tables.length + "）",
+          async () => {
+            if (
+              !confirm(
+                "请先升级所有客户端和同步服务。将保存完整备份并转换旧表格，升级后清空内存撤销记录。继续吗？",
+              )
+            )
+              return;
+            const hold = dialog("正在备份并核对旧表格");
+            hold.oncancel = (e) => e.preventDefault();
+            hold.querySelector("button")?.remove();
+            try {
+              await app.upgradeTables();
+              d.close();
+              app.message("表格已升级，历史中保留迁移前备份");
+            } catch (e) {
+              app.message("升级失败：" + e.message);
+            } finally {
+              hold.close();
+            }
+          },
+        );
       const { keys, history, rev } = await app.db.versions();
       const base = new Map(app.model.rows);
       for (const k of keys.reverse()) {
-        const row = el(d, "div", "version", "自动备份 · v" + k);
+        const row = el(
+          d,
+          "div",
+          "version",
+          typeof k === "string" ? k : "自动备份 · v" + k,
+        );
         el(row, "button", "", "导出", async () =>
           app.exportJSON((await app.db.read("backup", k)).rows),
         );

@@ -113,10 +113,13 @@ export async function syncController({
         id,
         rows().get(id) ?? null,
       ]);
+      if (!result.nodeViews && entries.some(([, x]) => x?.view || x?.property))
+        throw Error("请先升级同步服务以支持节点视图");
       const flight = { op: crypto.randomUUID(), until: snap.rev };
       await mark({ ...link, flight });
       const reply = await request(controller.signal, link.url, token, {
         action: "push",
+        nodeViews: 1,
         cursor: link.cursor,
         id: link.id,
         op: flight.op,

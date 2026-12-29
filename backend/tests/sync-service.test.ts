@@ -66,3 +66,44 @@ test("读取分页期间版本改变时丢弃该页", async () => {
     db.close();
   }
 });
+
+test("节点视图启用后拒绝不识别新结构的旧客户端覆盖", async () => {
+  const db = sqlite();
+  try {
+    const repo = syncRepository(db),
+      { id } = await repo.head();
+    const home: Record<string, unknown> = {
+      id: "home",
+      p: null,
+      t: "首页",
+      c: [],
+    };
+    const upgraded = {
+      ...home,
+      view: {
+        mode: "table",
+        columns: [{ id: "title", name: "名称", width: 155, align: "left" }],
+      },
+    };
+    await executeSync(repo, {
+      action: "push",
+      id,
+      cursor: 0,
+      op: crypto.randomUUID(),
+      nodeViews: 1,
+      entries: [["home", upgraded]],
+    });
+    await expect(
+      executeSync(repo, {
+        action: "push",
+        id,
+        cursor: 1,
+        op: crypto.randomUUID(),
+        entries: [["home", home]],
+      }),
+    ).rejects.toThrow("升级客户端");
+    expect((await repo.head()).rev).toBe(1);
+  } finally {
+    db.close();
+  }
+});

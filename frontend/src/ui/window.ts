@@ -56,6 +56,7 @@ export class WindowList<T extends Item = Item> {
   sizes: number[];
   heights: Heights;
   frame = 0;
+  private onScroll: () => void;
   private listeners = new AbortController();
   constructor(scroll: Window | HTMLElement = window) {
     this.scroll = scroll;
@@ -83,9 +84,18 @@ export class WindowList<T extends Item = Item> {
           this.draw();
         });
     };
+    this.onScroll = schedule;
     const { signal } = this.listeners;
     scroll.addEventListener("scroll", schedule, { signal });
     window.addEventListener("resize", schedule, { signal });
+  }
+  setScroll(scroll: Window | HTMLElement) {
+    if (this.scroll === scroll) return;
+    this.scroll.removeEventListener("scroll", this.onScroll);
+    this.scroll = scroll;
+    scroll.addEventListener("scroll", this.onScroll, {
+      signal: this.listeners.signal,
+    });
   }
   dispose() {
     this.listeners.abort();

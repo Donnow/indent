@@ -94,7 +94,7 @@ export function markdown(entries) {
   for (const [x, d] of entries) {
     const indent = "  ".repeat(d),
       sub = indent + "  ";
-    let t = x.t;
+    let t = x.property ? x.property.name + "::" + x.t : x.t;
     if (x.kind === "table")
       t = tableMarkdown(x.table).replaceAll("\n", "\n" + sub);
     else if (x.kind === "image")

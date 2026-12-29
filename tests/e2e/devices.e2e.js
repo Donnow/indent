@@ -263,13 +263,13 @@ try {
   await a.keyboard.press("Enter");
   await a.keyboard.insertText("/表格");
   await a.keyboard.press("Enter");
-  await a.getByRole("button", { name: "2 行 3 列" }).click();
-  await b.locator(".sheet-more").first().click();
+  await b.locator(".col-action").first().click();
   await b.getByText("编辑 Markdown", { exact: true }).first().click();
   const draft = b.locator(".table-source");
   const content = (await draft.inputValue()).replace("|", "|草稿");
   await draft.fill(content);
   await a.locator(".cell").first().fill("远端新数据");
+  await a.keyboard.press("Tab");
   await b.waitForFunction(
     () => document.querySelector(".cell")?.value === "远端新数据",
   );

@@ -37,7 +37,9 @@ function renderListHtml(roots: OutlineNode[], model: WalkableModel): string {
           .join("");
         body = `<table>${trs}</table>`;
       } else {
-        const content = inline(x.t || "");
+        const content = inline(
+          (x.property ? x.property.name + "：" : "") + (x.t || ""),
+        );
         const styled = x.bold ? `<strong>${content}</strong>` : content;
         const prefix = x.task ? (x.done ? "☑ " : "☐ ") : "";
         body = x.done ? `<del>${prefix}${styled}</del>` : `${prefix}${styled}`;

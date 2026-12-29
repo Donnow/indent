@@ -9,6 +9,7 @@ export function visibleNodes(
   const hits = model.search(query),
     items = [];
   const positions = new Map<string, number>();
+  const ancestors: OutlineNode[] = [];
   for (const [node, depth] of model.walk(
     root.id,
     (node) =>
@@ -16,7 +17,20 @@ export function visibleNodes(
       ((showCompleted || !node.done) && (!hits || hits.has(node.id))),
     (node) => node === root || !!hits || !node.fold,
   )) {
+    ancestors[depth] = node;
     if (!depth) continue;
+    if (
+      node.property &&
+      ancestors[depth - 2]?.view?.mode === "table" &&
+      !node.c.length &&
+      node.note == null &&
+      !node.kind &&
+      !node.task &&
+      !node.star &&
+      !node.view &&
+      !hits
+    )
+      continue;
     positions.set(node.id, items.length);
     items.push({
       id: node.id,

@@ -56,13 +56,16 @@ export function createViews(
     app.savePreferences();
     if (innerWidth <= 780) setDirectory(false);
     render();
-    scrollTo(0, 0);
+    if (app.page.parentElement) app.page.parentElement.scrollTop = 0;
   }
   function content() {
     app.selection = app.drag = null;
     app.page.replaceChildren();
     const x = app.here();
-    app.page.classList.toggle("wide", x.kind === "table");
+    app.page.classList.toggle(
+      "wide",
+      x.kind === "table" || x.view?.mode === "table",
+    );
     ed.editor(app.page, x, "t", true);
     if (x.note !== undefined) ed.editor(app.page, x, "note");
     const { items, positions, filtered } = visibleNodes(

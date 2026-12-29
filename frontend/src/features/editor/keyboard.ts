@@ -5,6 +5,7 @@ import type {
   Blocks,
 } from "../../../types/ui.d.ts";
 import { make } from "@indent/shared/domain/model.ts";
+import { propertyInput } from "@indent/shared/domain/node-table.ts";
 import { fence } from "../../rendering/markdown.js";
 import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 
@@ -56,6 +57,21 @@ export function createKeyHandler(
         stop();
         blocks.pickGrid(id);
         return;
+      }
+      if (!x.kind && !title && !mod && !ev.shiftKey && !ev.altKey) {
+        if (x.property && key === "Backspace" && !start && !end) {
+          stop();
+          blocks.restoreProperty(x);
+          return;
+        }
+        if (!x.property && key === "Enter" && app.parent(x)?.p) {
+          const prop = propertyInput(x.t);
+          if (prop) {
+            stop();
+            blocks.assign(app.parent(x), prop.name, prop.value, x);
+            return;
+          }
+        }
       }
       if (x.kind) {
         if (key === "Enter") {
@@ -197,7 +213,7 @@ export function createKeyHandler(
         focusNode(app.get(id));
         return;
       }
-      if (!x.t && !x.c.length && x.p !== app.current) {
+      if (!x.t && !x.property && !x.c.length && x.p !== app.current) {
         ops.indent(x, true);
         return;
       }

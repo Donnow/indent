@@ -7,6 +7,8 @@ export interface TableGrid {
 }
 
 export interface OutlineNode {
+  property?: { id: string; name: string };
+  view?: NodeView;
   id: string;
   p: string | null;
   c: string[];
@@ -41,4 +43,17 @@ export interface SyncLink {
   device: string;
   live: boolean;
   flight?: SyncFlight | null;
+}
+
+export interface Column {
+  id: string;
+  name: string;
+  width: number;
+  align: "left" | "center" | "right";
+  original?: string;
+}
+export interface NodeView {
+  mode: "table" | "outline";
+  columns: Column[];
+  legacy?: { header: boolean; layout?: string };
 }

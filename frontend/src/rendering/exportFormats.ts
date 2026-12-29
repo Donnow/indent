@@ -1,3 +1,4 @@
+import { asText } from "@indent/shared/domain/node-table.ts";
 import type { Outline } from "@indent/shared/domain/model.ts";
 import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 import { tableMarkdown } from "@indent/shared/domain/table-data.js";
@@ -50,7 +51,7 @@ function nodeText(x: OutlineNode, compactMedia = false): string {
       ? `[图片${x.t ? ": " + x.t.replaceAll("\n", " ") : ""}]`
       : x.t || "图片";
   if (x.kind === "table" && x.table) return tableMarkdown(x.table);
-  return x.t || "";
+  return asText(x);
 }
 
 export function exportPlainText(
@@ -98,7 +99,7 @@ function renderHtmlNode(x: OutlineNode, options: ExportOptions): string {
   } else if (x.lang != null) {
     body = `<pre><code>${esc(x.t || "")}</code></pre>`;
   } else {
-    const rendered = inline(x.t || "") || "未命名";
+    const rendered = inline(asText(x)) || "未命名";
     const wrapped = x.bold ? `<strong>${rendered}</strong>` : rendered;
     const prefix = x.task ? (x.done ? "☑ " : "☐ ") : "";
     body = x.done ? `<del>${prefix}${wrapped}</del>` : `${prefix}${wrapped}`;

@@ -62,7 +62,6 @@ try {
   await press("Enter");
   await type("/表格");
   await press("Enter");
-  await page.getByRole("button", { name: "2 行 3 列" }).click();
   assert.equal(await cells.count(), 6);
   await paste("项目\t状态\t数量\n笔记\t**完成**\t12");
   assert.equal(await cells.nth(3).inputValue(), "笔记");
@@ -74,9 +73,10 @@ try {
     "项目\t状态\n笔记\t**完成**",
   );
   await press("Delete");
-  assert.equal(await cells.first().inputValue(), "");
+  assert.equal(await cells.nth(3).inputValue(), "");
   await press("ControlOrMeta+z");
   assert.equal(await cells.first().inputValue(), "项目");
+  assert.equal(await cells.nth(3).inputValue(), "笔记");
   await cells.last().click();
   await press("Tab");
   assert.equal(await cells.count(), 9);
@@ -84,17 +84,20 @@ try {
   await press("Tab");
   await type("新增");
   await press("Enter");
-  await page.getByText("＋ 列", { exact: true }).click();
   assert.equal(await cells.count(), 12);
-  await page.locator(".sheet-more").click();
+  await press("ControlOrMeta+z");
+  await page.locator(".edge-add").click();
+  assert.equal(await cells.count(), 12);
+  await page.locator(".col-action").last().click();
   await page.getByText("删除列", { exact: true }).click();
   assert.equal(await cells.count(), 9);
-  await page.locator(".sheet-more").click();
+  await page.locator(".col-action").last().click();
   await page.getByText("编辑 Markdown", { exact: true }).click();
   const source = page.locator(".table-source");
   await source.fill((await source.inputValue()).replace("项目", "事项"));
   await page.getByText("应用", { exact: true }).click();
   assert.equal(await cells.first().inputValue(), "事项");
+  await cells.first().click();
   await press("ControlOrMeta+Enter");
   await type("/math");
   await press("Enter");
@@ -144,11 +147,8 @@ try {
   assert.equal(await page.locator(".katex").count(), 2);
   assert.equal(await cells.count(), 13);
   assert.equal(await cells.first().inputValue(), "事项");
-  await page
-    .locator(".sheet-bar")
-    .first()
-    .getByText("右", { exact: true })
-    .click();
+  await page.locator(".col-action").first().click();
+  await page.getByText("右对齐", { exact: true }).click();
   await saved();
   await page.click("#status");
   const [download] = await Promise.all([
@@ -191,7 +191,7 @@ try {
   assert.equal(await cells.first().inputValue(), "事项");
   assert.equal(
     await page
-      .locator(".sheet th")
+      .locator(".record-head textarea")
       .first()
       .evaluate((e) => e.style.textAlign),
     "right",

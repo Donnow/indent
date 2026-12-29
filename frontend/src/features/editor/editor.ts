@@ -1,3 +1,4 @@
+import { createRecords } from "./records.ts";
 import { setPageTitle } from "../../ui/title.ts";
 import type { EditorState, Operations, Blocks } from "../../../types/ui.d.ts";
 import { fillGrid, fromTSV, grid } from "@indent/shared/domain/table-data.js";
@@ -17,8 +18,32 @@ export function createEditor(
   ops: Operations,
   blocks: Blocks,
 ) {
-  function focusNode(x: OutlineNode, field = "t", pos = Infinity) {
+  function focusNode(
+    x: OutlineNode,
+    field = "t",
+    pos = Infinity,
+  ): HTMLTextAreaElement | undefined {
     if (!x) return;
+    const parent = app.parent(x);
+    if (
+      x.property &&
+      !app.positions.has(x.id) &&
+      parent &&
+      app.parent(parent)?.view?.mode === "table"
+    ) {
+      const index = app
+        .parent(parent)
+        .view.columns.findIndex((c) => c.id === x.property.id);
+      if (index > 0) return focusNode(parent, "value:" + index, pos);
+    }
+    if (
+      field === "t" &&
+      x.id !== app.current &&
+      parent?.view?.mode === "table" &&
+      !x.kind &&
+      x.lang == null
+    )
+      field = "value:0";
     const i = app.positions.get(x.id);
     const scope =
       x.id === app.current ? app.page : i != null ? app.list.mount(i) : null;
@@ -54,6 +79,7 @@ export function createEditor(
     return e;
   }
 
+  const records = createRecords(app, ops, blocks, focusNode);
   const keyDown = createKeyHandler(app, ops, blocks, focusNode);
 
   function editor(
@@ -65,6 +91,16 @@ export function createEditor(
     const id = x.id,
       note = field === "note",
       code = !note && x.lang != null;
+    const parent = app.parent(x);
+    const record = !note && !title && parent?.view?.mode === "table";
+    if (record) {
+      records(body, parent, x);
+      if (!x.kind && !code) {
+        if (x.view?.mode === "table" && (!x.fold || app.search.query))
+          records(body, x);
+        return;
+      }
+    }
     if (!note && blocks.richBlock(body, x)) return;
     const kind = note ? null : x.kind;
     const wrap = el(
@@ -97,9 +133,31 @@ export function createEditor(
         }
       });
     }
+    if (!note && !record && !code && !x.kind) {
+      const group = x.property && parent ? app.parent(parent) : parent;
+      const name =
+        x.property?.name ?? (!title ? group?.view?.columns[0].name : undefined);
+      if (name && (x.property || name !== "名称")) {
+        wrap.classList.add("with-key");
+        const prefix = el(wrap, "button", "property-key", name + "：", () => {
+          const now = group && app.get(group.id);
+          const j = x.property
+            ? now?.view?.columns.findIndex((c) => c.id === x.property.id)
+            : 0;
+          if (now && j >= 0) blocks.editColumn(now, j);
+        });
+        prefix.title = x.property ? "重命名属性" : "设置标题列名";
+      }
+    }
     const area = el(wrap, "div", "area"),
       preview = el(area, "div", "preview"),
       e = el(area, "textarea", "edit");
+    if (
+      !note &&
+      x.view?.mode === "table" &&
+      (title || !x.fold || app.search.query)
+    )
+      records(body, x);
     e.dataset.node = id;
     e.dataset.field = field;
     e.rows = 1;
@@ -134,7 +192,7 @@ export function createEditor(
     paint();
     preview.onmousedown = (ev) => {
       if (ev.target instanceof HTMLElement && ev.target.matches(".tag")) {
-        scrollTo(0, 0);
+        if (app.page.parentElement) app.page.parentElement.scrollTop = 0;
         ev.preventDefault();
         app.search.open(ev.target.textContent);
         app.render();
@@ -161,6 +219,25 @@ export function createEditor(
         id + ":" + field,
       );
       if (!note) app.indicators.rename(id, value);
+      if (!note && x.property && parent) {
+        const j = app
+          .parent(parent)
+          ?.view?.columns.findIndex((c) => c.id === x.property.id);
+        if (j > 0) {
+          const cell = app.page.querySelector<HTMLTextAreaElement>(
+            'textarea[data-node="' +
+              CSS.escape(parent.id) +
+              '"][data-field="value:' +
+              j +
+              '"]',
+          );
+          if (cell) {
+            cell.value = value;
+            cell.parentElement.querySelector(".preview").innerHTML =
+              inline(value);
+          }
+        }
+      }
     }
     e.addEventListener("compositionstart", () => {
       composing = true;

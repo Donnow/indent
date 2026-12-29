@@ -1,5 +1,7 @@
 import type { BlockState, Operations } from "../../../types/ui.d.ts";
 import { renderGrid } from "./grid.js";
+import { propertyTools } from "./properties.ts";
+import { convertTable } from "@indent/shared/domain/node-table.ts";
 import { grid } from "@indent/shared/domain/table-data.js";
 import { make } from "@indent/shared/domain/model.ts";
 import { dialog, el } from "../../ui/dom.js";
@@ -36,8 +38,24 @@ export function createBlocks(app: BlockState, ops: Operations) {
     const replace =
       force ||
       (!x.kind && x.lang == null && !x.task && !x.t && id !== app.current);
+    let focusId = replace ? id : y.id;
     app.change("插入内容", (tx) => {
-      if (replace)
+      if (props.kind === "table") {
+        const base = replace ? x : y;
+        const [parent, ...rest] = convertTable({ ...base, ...props }, () =>
+          crypto.randomUUID(),
+        );
+        focusId = parent.view ? parent.id : rest[0].id;
+        if (replace) {
+          tx.put(id, parent);
+          for (const n of rest) tx.put(n.id, n);
+        } else
+          tx.insert(
+            id === app.current ? id : x.p,
+            id === app.current ? 0 : app.parent(x).c.indexOf(id) + 1,
+            [parent, ...rest],
+          );
+      } else if (replace)
         tx.patch(id, {
           kind: undefined,
           table: undefined,
@@ -53,7 +71,7 @@ export function createBlocks(app: BlockState, ops: Operations) {
     });
     app.search.clear();
     app.render();
-    app.focusNode(app.get(replace ? id : y.id));
+    app.focusNode(app.get(focusId), props.kind === "table" ? "column:0" : "t");
   }
 
   function pickGrid(id: string, commandText: string | null = null) {
@@ -133,7 +151,8 @@ export function createBlocks(app: BlockState, ops: Operations) {
 
   function command(id: string, name: (typeof commands)[number][0]) {
     app.pop.hidden = true;
-    if (name === "table") return pickGrid(id, app.get(id).t);
+    if (name === "table")
+      return block(id, { kind: "table", table: grid(2, 3), t: "表格" }, true);
     if (name === "image") return chooseImage(id, false, app.get(id).t);
     const props: Partial<OutlineNode> = {
       math: { kind: "math" },
@@ -254,6 +273,7 @@ export function createBlocks(app: BlockState, ops: Operations) {
   }
 
   return {
+    ...propertyTools(app),
     exitBlock,
     block,
     pickGrid,

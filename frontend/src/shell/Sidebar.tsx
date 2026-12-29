@@ -71,11 +71,18 @@ export function createSidebar(
           </button>
         </div>
         <div
-          class="virtual"
+          class="side-body"
           ref={(el) => {
-            navHost = el;
+            app.navList.setScroll(el);
           }}
-        />
+        >
+          <div
+            class="virtual"
+            ref={(el) => {
+              navHost = el;
+            }}
+          />
+        </div>
         <div class="side-foot">
           <button
             id="sync"

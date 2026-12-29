@@ -1,3 +1,4 @@
+import { planTables } from "@indent/shared/domain/node-table.ts";
 import { createSearch } from "./search.ts";
 import { savePreferences } from "./preferences.ts";
 import { createBackupScheduler } from "../features/backup/scheduler.ts";
@@ -83,7 +84,7 @@ export function createAppState(dom: Elements, navigation: Navigation) {
     hideStars: false,
     hideHome: false,
     timer: null as ReturnType<typeof setTimeout>,
-    list: new WindowList(),
+    list: new WindowList(dom.page.parentElement || window),
     navList: new WindowList(dom.side),
     get endGroup() {
       return session.endGroup;
@@ -131,7 +132,14 @@ export function createAppState(dom: Elements, navigation: Navigation) {
       session?.interrupt();
     },
     get change() {
-      return session.edit;
+      return (...args: Parameters<EditSession["edit"]>) => {
+        try {
+          return session.edit(...args);
+        } catch (err) {
+          app.message(err.message);
+          return undefined;
+        }
+      };
     },
     restore(reverse = false) {
       const result = session.restore(reverse);
@@ -152,6 +160,28 @@ export function createAppState(dom: Elements, navigation: Navigation) {
         JSON.stringify({ version: 2, rows }),
         "大纲-" + Date.now() + ".json",
       );
+    },
+    upgrading: false,
+    async upgradeTables() {
+      if (app.upgrading) throw Error("正在升级");
+      if (app.sync?.isBusy()) throw Error("正在同步，请稍后再试");
+      app.upgrading = true;
+      try {
+        await session.flush();
+        if (app.pending || app.failure || app.ime) throw Error("请先保存");
+        const rev = app.db.revision();
+        const rows = await app.db.migrationBackup(rev);
+        const changes = planTables(rows);
+        const next = new Map(rows.map((x) => [x.id, x]));
+        for (const [id, , x] of changes) next.set(id, x);
+        validate([...next.values()]);
+        if (app.db.revision() !== rev || app.pending)
+          throw Error("数据已变化，请重试");
+        if (changes.length) await session.upgrade(changes);
+        app.render();
+      } finally {
+        app.upgrading = false;
+      }
     },
     async replaceRows(rows: OutlineNode[]) {
       validate(rows);

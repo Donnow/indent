@@ -186,7 +186,7 @@ async function boot() {
     onStatus: app.indicators.setSync,
     confirmAction: (message: string) => window.confirm(message),
     exportJSON: app.exportJSON,
-    ready: () => !app.pending && !app.failure && !app.ime,
+    ready: () => !app.upgrading && !app.pending && !app.failure && !app.ime,
   });
   if (signal.aborted) return app.sync.dispose();
   if (cloud) {

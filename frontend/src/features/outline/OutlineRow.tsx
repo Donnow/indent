@@ -16,7 +16,25 @@ export function Row(props: RowProps) {
   const { app, ops, ed, dialogs, go } = props;
   const { id, d, index } = props,
     x = app.get(id),
-    open = !x.fold || !!app.search.query;
+    open = !x.fold || !!app.search.query,
+    inTable = !app.search.query && app.parent(x)?.view?.mode === "table",
+    hasChildren =
+      x.view?.mode === "table" ||
+      (inTable
+        ? x.c.some((cid) => {
+            const c = app.get(cid);
+            return (
+              !!c &&
+              (!c.property ||
+                c.c.length > 0 ||
+                c.note != null ||
+                !!c.kind ||
+                !!c.task ||
+                !!c.star ||
+                !!c.view)
+            );
+          })
+        : x.c.length > 0);
   let bullet: HTMLButtonElement;
   function drop(e: DragEvent & { currentTarget: HTMLDivElement }) {
     e.preventDefault();
@@ -53,7 +71,7 @@ export function Row(props: RowProps) {
         label="更多操作"
         onClick={(e) => dialogs.menu(app.get(id), e.currentTarget)}
       />
-      {x.c.length > 0 && (
+      {hasChildren && (
         <button
           class="fold"
           classList={{ open }}
@@ -69,7 +87,7 @@ export function Row(props: RowProps) {
           bullet = el;
         }}
         class="bullet"
-        classList={{ closed: x.c.length > 0 && !open }}
+        classList={{ closed: hasChildren && !open }}
         title="进入节点"
         draggable={true}
         onDragStart={(e) => e.dataTransfer.setData("application/x-outline", id)}

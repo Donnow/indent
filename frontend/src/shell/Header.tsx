@@ -167,7 +167,7 @@ export function createHeader(
             aria-label="查找"
             placeholder="在当前页面查找"
             on:input={(e) => {
-              scrollTo(0, 0);
+              if (app.page.parentElement) app.page.parentElement.scrollTop = 0;
               app.search.open(e.currentTarget.value);
               content();
             }}

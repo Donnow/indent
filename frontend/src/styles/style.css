@@ -1,6 +1,12 @@
 * {
   box-sizing: border-box;
 }
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior-x: none;
+}
 body {
   margin: 0;
   font:
@@ -92,7 +98,7 @@ article > .note {
   min-height: 31px;
   line-height: 27px;
   padding: 2px 0;
-  scroll-margin: 75px 0 24px;
+  scroll-margin: 24px 0;
 }
 .row.group {
   --group-gap: 14px;
@@ -786,7 +792,10 @@ dialog.export-dialog {
   background: var(--ink-primary);
 }
 @media print {
+  html,
   body {
+    height: auto !important;
+    overflow: visible !important;
     background: #fff !important;
   }
   body::before,
@@ -801,7 +810,10 @@ dialog.export-dialog {
   .task-switch {
     display: none !important;
   }
-  main {
+  main,
+  .editor-scroll {
+    height: auto !important;
+    overflow: visible !important;
     margin: 0 !important;
     box-shadow: none !important;
     border-radius: 0 !important;

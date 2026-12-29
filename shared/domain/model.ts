@@ -1,3 +1,4 @@
+import { validView, asText, bindRecord } from "./node-table.ts";
 import { validGrid } from "./table-data.js";
 import type { OutlineNode, NodeChange } from "./outline.d.ts";
 type LegacyNode = Omit<OutlineNode, "c" | "p"> & { c: LegacyNode[] };
@@ -43,6 +44,14 @@ function validateNode(id: string, x: OutlineNode) {
     typeof x.t !== "string" ||
     (x.kind != null &&
       !["table", "image", "quote", "math", "divider"].includes(x.kind)) ||
+    (x.view !== undefined && !validView(x.view)) ||
+    (x.property !== undefined &&
+      (!x.property ||
+        typeof x.property.id !== "string" ||
+        !x.property.id ||
+        x.property.id === "title" ||
+        typeof x.property.name !== "string" ||
+        !x.property.name.trim())) ||
     (x.kind === "table" && !validGrid(x.table)) ||
     (x.kind === "image" &&
       (typeof x.image !== "string" ||
@@ -64,6 +73,21 @@ export function validate(rows: unknown[]): OutlineNode[] {
       x = map.get(id);
     validateNode(id, x);
     if (x.p !== p) throw Error("节点格式或父子关系异常");
+    if (x.c.length > 1) {
+      let names: Set<string>;
+      let propIds: Set<string>;
+      for (const key of x.c) {
+        const prop = map.get(key)?.property;
+        if (prop) {
+          names ??= new Set();
+          propIds ??= new Set();
+          if (names.has(prop.name) || propIds.has(prop.id))
+            throw Error("同一条记录的属性重复");
+          names.add(prop.name);
+          propIds.add(prop.id);
+        }
+      }
+    }
     map.delete(id);
     for (const child of x.c) stack.push([child, id]);
   }
@@ -72,7 +96,7 @@ export function validate(rows: unknown[]): OutlineNode[] {
 }
 const normalized = (x: OutlineNode) =>
   (
-    x.t +
+    asText(x) +
     "\n" +
     (x.note || "") +
     (x.kind === "table"
@@ -89,7 +113,12 @@ export class Outline {
   set(id: string, x?: OutlineNode) {
     const old = this.rows.get(id);
     if (old === x) return;
-    if (old?.t !== x?.t || old?.note !== x?.note || old?.table !== x?.table) {
+    if (
+      old?.t !== x?.t ||
+      old?.note !== x?.note ||
+      old?.property !== x?.property ||
+      old?.table !== x?.table
+    ) {
       if (old)
         for (const k of new Set(normalized(old))) {
           const set = this.index.get(k);
@@ -191,6 +220,9 @@ export class Outline {
       );
       for (const id of ids) patch(id, { p: parentId });
       patch(parentId, { fold: false });
+      const get = (id: string) => this.rows.get(id);
+      bindRecord(get(parentId), get(target.p), get, { patch });
+      for (const id of ids) bindRecord(get(id), get(parentId), get, { patch });
     };
     // Collect before modifying: overlapping selections must not delete a
     // descendant twice, and each surviving parent is rewritten only once.
@@ -225,6 +257,10 @@ export class Outline {
       }
       splice(p, i, 0, roots);
       patch(p, { fold: false });
+      const get = (id: string) => this.rows.get(id);
+      if (roots.some((id) => get(id).property))
+        bindRecord(get(p), get(get(p).p), get, { patch });
+      for (const id of roots) bindRecord(get(id), get(p), get, { patch });
     };
     try {
       fn({ put, patch, splice, detach, move, removeSubtrees, insert });

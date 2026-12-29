@@ -23,7 +23,10 @@ export type BlockState = Editing &
   Pick<AppState, "focusNode" | "parent" | "pop">;
 export type EditorState = Editing &
   Selection &
-  Pick<AppState, "endGroup" | "here" | "md" | "parent" | "indicators">;
+  Pick<
+    AppState,
+    "pop" | "focusNode" | "endGroup" | "here" | "md" | "parent" | "indicators"
+  >;
 export type OperationState = Editing &
   Selection &
   OutlineReader & {
@@ -42,6 +45,7 @@ export type DialogState = Editing &
     | "md"
     | "pop"
     | "recent"
+    | "upgradeTables"
     | "replaceRows"
     | "restore"
   > & {

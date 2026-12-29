@@ -19,11 +19,11 @@
 | 启动、迁移、全局事件、失败恢复 | frontend/src/app.ts | 组装各模块并管理页面生命周期 |
 | 顶栏、侧栏、导航、搜索、偏好 | frontend/src/shell/ | search 管理查询词与开关，navigation 管理访问记录，views 挂载组件。品牌色板与视觉变量集中在 frontend/src/styles/tokens.css（规范见 [设计规范](design.md) 与 [配色规范](brand/indent/palette.md)），托盘与纸卡布局在 frontend/src/styles/shell.css，开合与焦点验收见 tests/e2e/directory.e2e.js。state 连接编辑会话，仍有共享可变状态，由 frontend/types/ui.d.ts 收窄权限 |
 | 大纲操作、选择、可见节点 | frontend/src/features/outline/ | visibleNodes 只计算可见项和索引，不访问 DOM |
-| 键盘、输入法、内容块、表格 | frontend/src/features/editor/ | 表格是编辑器内部的内容块，源码窗口须保留过期草稿 |
+| 键盘、输入法、内容块、属性与表格 | frontend/src/features/editor/ | properties.ts 管理属性与视图切换，records.ts 负责统一节点表格视图，grid.js 兼容旧版表格块，源码窗口须保留过期草稿 |
 | 设备同步、备份 | frontend/src/features/sync/、backup/ | 前者负责调度与冲突选择，后者负责自动快照、迁移、导入与历史窗口 |
 | Markdown、公式、高亮、通用界面 | frontend/src/rendering/、ui/、styles/ | 不依赖具体业务功能 |
 | 文档变更与外部读写 | frontend/src/document/、infrastructure/ | 编辑会话决定事务与撤销顺序，存储和网络模块执行读写 |
-| 跨端类型与纯规则 | shared/domain/、shared/protocol/ | 节点、树、表格、合并和传输分片。不得导入应用或运行时适配器 |
+| 跨端类型与纯规则 | shared/domain/、shared/protocol/ | 节点、树、表格（table-data.js）、节点视图与旧表迁移（node-table.ts、cells.ts）、合并和传输分片。不得导入应用或运行时适配器 |
 | 运行入口 | backend/src/node/main.ts、backend/src/worker.ts | Node 配置、进程、HTTP 桥、SQLite 各自独立。Worker 可选静态资源回落 |
 | 请求处理 | backend/src/app.ts、http/、auth.ts | 鉴权、来源、方法、包体限制、JSON、通知流 |
 | 同步命令 | backend/src/sync/ | schema 校验入站命令并推导类型，route 映射错误，service 判断版本和回执，storage 定义所需能力 |
@@ -32,7 +32,7 @@
 | 私人版 Worker | backend/src/cloud.ts、cloud/、cloud.sql | D1 账号、设备和 AI 授权按版本校验。新库用 cloud.sql，旧私人库按部署说明执行 cloud-accounts-v2.sql |
 | AI 阅读 | backend/src/ai/、node/mcp.ts | 两个入口复用只读工具和子树限制。文件和进程操作仅在 Node |
 | 私人版构建、发布与恢复 | scripts/、.github/workflows/private.yml | scripts/admin.mjs 管理初始化和恢复。以 npm run build:cloud 和 npm run test:cloud 额外验收，生产需手动发布 |
-| 验收 | 各包 tests/、根 tests/e2e/ | 每个包运行自己的 Vitest，后端另有 workerd 验收。跨端场景放根目录 |
+| 验收 | 各包 tests/、根 tests/e2e/ | 每个包运行自己的 Vitest，后端另有 workerd 验收。跨端场景放根目录（含 views.e2e.js） |
 
 ## 3. 评审标准
 

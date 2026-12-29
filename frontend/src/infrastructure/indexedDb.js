@@ -10,7 +10,7 @@ const finished = (tx) =>
     tx.onabort = () => reject(tx.error || Error("事务已中止"));
   });
 export async function openStore(name = "wf-outline-1212") {
-  const req = indexedDB.open(name, 2);
+  const req = indexedDB.open(name, 3);
   req.onupgradeneeded = () => {
     for (const name of ["nodes", "meta", "history", "backup", "outbox"])
       if (!req.result.objectStoreNames.contains(name))
@@ -98,10 +98,39 @@ export async function openStore(name = "wf-outline-1212") {
       store.put({ time: Date.now(), rows: req.result }, key);
       const keys = store.getAllKeys();
       keys.onsuccess = () => {
-        for (const k of keys.result.slice(0, -3)) store.delete(k);
+        for (const k of keys.result
+          .filter((k) => typeof k === "number")
+          .slice(0, -3))
+          store.delete(k);
       };
     };
     await finished(tx);
+  }
+  async function migrationBackup(expected) {
+    const key = "表格迁移前-" + expected;
+    const tx = db.transaction(["backup", "nodes", "meta"], "readwrite", {
+      durability: "strict",
+    });
+    const rows = tx.objectStore("nodes").getAll();
+    const rev = tx.objectStore("meta").get("rev");
+    rev.onsuccess = () => {
+      if (rev.result !== expected || blocked) {
+        tx.abort();
+        return;
+      }
+      tx.objectStore("backup").put(
+        { time: Date.now(), version: 2, rows: rows.result },
+        key,
+      );
+    };
+    await finished(tx);
+    const copy = await read("backup", key);
+    if (
+      copy?.version !== 2 ||
+      JSON.stringify(copy.rows) !== JSON.stringify(rows.result)
+    )
+      throw Error("备份回读失败");
+    return validate(copy.rows);
   }
   async function versions() {
     const tx = db.transaction(["history", "backup", "meta"]);
@@ -187,6 +216,7 @@ export async function openStore(name = "wf-outline-1212") {
     commit,
     backup,
     versions,
+    migrationBackup,
     read,
     recover,
     backupKeys: () =>

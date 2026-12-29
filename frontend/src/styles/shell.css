@@ -31,10 +31,11 @@ aside {
   left: 0;
   width: var(--directory-width);
   background: var(--shell-bg);
-  padding: 0 12px;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  overflow: auto;
+  overflow: hidden;
+  overscroll-behavior-x: none;
   z-index: 4;
   font-size: 13.5px;
   color: var(--shell-text);
@@ -55,11 +56,9 @@ aside .nav:hover {
   background: var(--shell-hover);
 }
 aside .side-top {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  flex: none;
   background: var(--shell-bg);
-  padding: 10px 0 12px;
+  padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -130,6 +129,14 @@ aside .side-search kbd {
   margin-left: auto;
   font: 11px/1 system-ui;
   opacity: 0.78;
+}
+aside .side-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  padding: 0 12px;
 }
 aside .virtual {
   flex: none;
@@ -238,16 +245,13 @@ aside .virtual {
   background: rgba(255, 118, 84, 0.16);
 }
 .side-foot {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: auto;
   border-top: 1px solid var(--shell-divider);
   background: var(--shell-bg);
-  padding: 9px 0 max(10px, env(safe-area-inset-bottom));
-  box-shadow: 0 -8px 0 var(--shell-bg);
+  padding: 9px 12px max(10px, env(safe-area-inset-bottom));
   min-height: 48px;
 }
 .side-foot button {
@@ -266,12 +270,16 @@ aside .virtual {
 
 /* Inset Rounded White Paper Sheet */
 main {
-  min-height: calc(100dvh - var(--tray-inset) * 2);
+  height: calc(100dvh - var(--tray-inset) * 2);
   margin: var(--tray-inset) var(--tray-inset) var(--tray-inset)
     var(--directory-width);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--surface-paper);
   border-radius: var(--paper-radius);
   box-shadow: var(--paper-shadow);
+  overscroll-behavior-x: none;
   transition: margin-left var(--slide);
 }
 aside.off ~ main {
@@ -280,20 +288,24 @@ aside.off ~ main {
 
 /* Single Paper Header inside White Sheet */
 header {
+  flex: none;
   height: var(--bar-height);
   display: flex;
   align-items: center;
   padding: 0 14px;
   gap: 6px;
-  position: sticky;
-  top: var(--tray-inset);
   z-index: 5;
   background: var(--surface-paper);
   border-bottom: 1px solid var(--border-divider);
-  border-radius: var(--paper-radius) var(--paper-radius) 0 0;
-  box-shadow: 0 -10px 0 0 var(--shell-bg);
   color: var(--ink-secondary);
   font-size: 13px;
+}
+.editor-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
 }
 header svg {
   width: 17px;
@@ -425,14 +437,11 @@ header .alert {
   }
   main {
     margin: 0 !important;
-    min-height: 100dvh;
+    height: 100dvh;
     border-radius: 0;
     box-shadow: none;
   }
   header {
-    top: 0;
-    border-radius: 0;
-    box-shadow: none;
     padding: 0 8px;
     gap: 1px;
   }
@@ -538,6 +547,8 @@ header .alert {
 }
 .account-entry main {
   transition: none;
+}
+.account-entry .editor-scroll {
   display: grid;
   place-items: center;
   grid-template-columns: minmax(0, 1fr);

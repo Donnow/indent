@@ -47,6 +47,8 @@ export async function syncResponse(
     const payload = await executeSync(repository, parsed);
     if (parsed.action === "head" && options.notifier)
       return Response.json({ ...payload, live: true });
+    if (parsed.action === "pull")
+      return Response.json({ ...payload, nodeViews: 1 });
     if (parsed.action === "push") options.notifier?.notify();
     return Response.json(payload);
   } catch (err) {

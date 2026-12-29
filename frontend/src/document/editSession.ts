@@ -173,6 +173,12 @@ export function createEditSession(
     events.committed("remote");
   }
 
+  async function upgrade(changes: NodeChange[]) {
+    if (pending || queued || failure) throw Error("请等待本地保存完成");
+    if (!(await persist(changes, "旧表升级 v1"))) throw Error(failure);
+    model.apply(changes, 2);
+    history.clear();
+  }
   function endGroup() {
     history.endGroup();
     if (queued) void flush();
@@ -182,6 +188,7 @@ export function createEditSession(
     model,
     edit,
     deleteSubtrees,
+    upgrade,
     restore,
     applyRemote,
     flush,

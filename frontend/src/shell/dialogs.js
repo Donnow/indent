@@ -13,7 +13,7 @@ export function createDialogs(app, ops, blocks) {
       dialog("编辑帮助"),
       "div",
       "guide",
-      `空行输入 / 选择块类型，↑ ↓ 选择，回车确认。<br>⌘ Option T　插入表格，支持 Excel 粘贴<br>行内 $公式$，独立公式输入 $$ 回车<br>输入 &gt; 加空格创建引用，--- 回车插入分割线<br>图片可直接粘贴或通过 /image 选择文件。<br><br>⌘ K　查找，⌘ ＼　切换目录<br>Tab / Shift Tab　调整层级<br>Shift Enter　编辑备注<br>⌘ ⇧ L　切换普通条目和待办，支持多选<br>待办行首退格　转为普通条目<br>⌘ Enter　切换完成状态或退出代码块<br>Shift ↑ ↓ 或 Shift 点击　按节点多选，含子节点<br>⌘ C / X / V　复制、剪切、按缩进粘贴<br>⌘ Z / ⇧ ⌘ Z　撤销、重做<br><br>Markdown 在编辑时显示源码，离开后预览。<br># 到 ### 加空格表示标题，输入 [ ] 加空格创建待办。<br>**粗体**　*斜体*　~~删除~~　==高亮==　\`行内代码\`<br>输入 \`\`\`js 后回车创建代码块。Tab 插入两个空格。<br>Windows / Linux 请使用 Ctrl 代替 ⌘。`,
+      `空行输入 / 选择块类型，↑ ↓ 选择，回车确认。<br>子节点输入 字段::值 回车创建属性，属性值开头退格恢复普通文本。<br>父节点菜单可切换「以表格显示 / 以大纲显示」及设置标题列名。<br>⌘ Option T　插入表格，支持 Excel 粘贴<br>行内 $公式$，独立公式输入 $$ 回车<br>输入 &gt; 加空格创建引用，--- 回车插入分割线<br>图片可直接粘贴或通过 /image 选择文件。<br><br>⌘ K　查找，⌘ ＼　切换目录<br>Tab / Shift Tab　调整层级<br>Shift Enter　编辑备注<br>⌘ ⇧ L　切换普通条目和待办，支持多选<br>待办行首退格　转为普通条目<br>⌘ Enter　切换完成状态或退出代码块<br>Shift ↑ ↓ 或 Shift 点击　按节点多选，含子节点<br>⌘ C / X / V　复制、剪切、按缩进粘贴<br>⌘ Z / ⇧ ⌘ Z　撤销、重做<br><br>Markdown 在编辑时显示源码，离开后预览。<br># 到 ### 加空格表示标题，输入 [ ] 加空格创建待办。<br>**粗体**　*斜体*　~~删除~~　==高亮==　\`行内代码\`<br>输入 \`\`\`js 后回车创建代码块。Tab 插入两个空格。<br>Windows / Linux 请使用 Ctrl 代替 ⌘。`,
     );
   }
 
@@ -128,6 +128,22 @@ export function createDialogs(app, ops, blocks) {
           },
         ],
       );
+    }
+    if (!x.kind && x.lang == null) {
+      opts.push(
+        [
+          "view",
+          x.view?.mode === "table" ? "以大纲显示" : "以表格显示",
+          () => blocks.changeView(x),
+        ],
+        ["note", "设置标题列名", () => blocks.editColumn(x)],
+      );
+      if (x.view && x.view.columns[0].name !== "名称")
+        opts.push(["close", "清除标题列名", () => blocks.clearTitle(x)]);
+      if (x.p)
+        opts.push(["plus", "添加属性", () => blocks.editColumn(x, 0, true)]);
+      if (x.property)
+        opts.push(["note", "转为普通条目", () => blocks.restoreProperty(x)]);
     }
     const breaks = isPage ? [3, 4] : [2, 4];
     if (x.p) {

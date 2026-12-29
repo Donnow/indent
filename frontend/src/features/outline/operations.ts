@@ -1,5 +1,6 @@
 import type { OperationState } from "../../../types/ui.d.ts";
 import type { Transaction } from "@indent/shared/domain/model.ts";
+import { expandTables, asText } from "@indent/shared/domain/node-table.ts";
 import { make } from "@indent/shared/domain/model.ts";
 import {
   INDENT_CLIPBOARD_MIME,
@@ -71,7 +72,8 @@ export function createOperations(app: OperationState) {
         () => true,
         () => deep,
       ))
-        if (y.c.length && !!y.fold !== value) patch(y.id, { fold: value });
+        if ((y.c.length || y.view?.mode === "table") && !!y.fold !== value)
+          patch(y.id, { fold: value });
     });
     app.render();
   }
@@ -142,6 +144,10 @@ export function createOperations(app: OperationState) {
       !app.positions.has(prev.id) ||
       prev.lang != null ||
       prev.kind ||
+      prev.property ||
+      x.property ||
+      prev.view ||
+      x.view ||
       x.kind ||
       prev.c.length
     ) {
@@ -170,6 +176,9 @@ export function createOperations(app: OperationState) {
       id: ids.get(y.id),
       p: ids.get(y.p),
       c: y.c.map((id) => ids.get(id)),
+      ...(y.id === x.id && x.property
+        ? { t: asText(x), property: undefined }
+        : {}),
       star: false,
     }));
     app.change("创建副本", ({ insert }) =>
@@ -268,6 +277,7 @@ export function createOperations(app: OperationState) {
 
   function paste(e: HTMLTextAreaElement, rows: OutlineNode[]) {
     if (!rows.length) return;
+    rows = expandTables(rows);
     const xs = app.selection ? roots() : [],
       x = xs[0] || app.get(e.dataset.node),
       p = app.parent(x),
@@ -287,7 +297,12 @@ export function createOperations(app: OperationState) {
         tx.insert(p.id, i, rows);
         return;
       }
-      if (target.lang != null || target.kind) {
+      if (
+        target.lang != null ||
+        target.kind ||
+        target.view ||
+        target.property
+      ) {
         tx.patch(x.id, { t: left });
         if (right) rows.push(make(right));
         tx.insert(p.id, i + 1, rows);

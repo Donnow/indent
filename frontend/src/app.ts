@@ -1,9 +1,10 @@
-import { cloud, dbName } from "./infrastructure/account.ts";
+import { accountId, cloud, dbName } from "./infrastructure/account.ts";
 import { enter, guardAccount, accountPanel } from "./shell/account.ts";
 import "katex/dist/katex.min.css";
 import { syncController } from "./features/sync/controller.js";
 import { Outline, migrate, validate } from "@indent/shared/domain/model.ts";
 import { openStore } from "./infrastructure/indexedDb.js";
+import { createTabCoordinator } from "./infrastructure/tabSync.ts";
 import { legacy } from "./features/backup/legacy.js";
 import { createViews } from "./shell/views.tsx";
 import { el } from "./ui/dom.js";
@@ -52,8 +53,11 @@ compact.addEventListener("change", () => setDirectory(!compact.matches), {
 });
 $(".shade").addEventListener("click", () => setDirectory(false), { signal });
 
+let tabSync: ReturnType<typeof createTabCoordinator> | null = null;
 function stopEditor() {
   lifetime.abort();
+  tabSync?.dispose();
+  tabSync = null;
   app.sync?.dispose();
   app.dispose();
   disposeViews();
@@ -80,7 +84,7 @@ document.addEventListener("compositionstart", app.startComposition, {
   capture: true,
   signal,
 });
-document.addEventListener("compositionend", () => (app.ime = false), {
+document.addEventListener("compositionend", app.endComposition, {
   capture: true,
   signal,
 });
@@ -88,10 +92,20 @@ document.addEventListener(
   "visibilitychange",
   () => {
     if (document.hidden) void app.session?.flush();
+    else void app.session?.catchUp();
     backups.setVisibility(document.hidden);
   },
   { signal },
 );
+for (const ev of ["focus", "pageshow"]) {
+  window.addEventListener(
+    ev,
+    () => {
+      if (!document.hidden) void app.session?.catchUp();
+    },
+    { signal },
+  );
+}
 document.addEventListener(
   "pointerdown",
   (e) => {
@@ -147,7 +161,19 @@ document.addEventListener(
 
 async function boot() {
   if (cloud && !(await enter())) return;
-  app.db = await openStore(dbName());
+  const activeDbName = dbName();
+  tabSync = createTabCoordinator(activeDbName, (incoming) => {
+    if (signal.aborted) return;
+    void app.session?.catchUp().then(() => {
+      if (incoming.syncChanged) void app.sync?.refreshLink?.();
+      else app.sync?.dirty();
+    });
+  });
+  app.db = await openStore(activeDbName, {
+    owner: cloud ? accountId() : "local",
+    onFault: (fault) => app.handleStorageFault(fault),
+    onCommitted: (ev) => tabSync?.notifyCommit(ev),
+  });
   if (signal.aborted) return app.db.close();
   let rows = await app.db.load(),
     state;
@@ -180,13 +206,20 @@ async function boot() {
   setDirectory(!compact.matches);
   app.sync = await syncController({
     db: app.db,
+    dbName: activeDbName,
     rows: () => app.model.rows,
     apply: app.applySync,
+    catchUp: () => app.session.catchUp(),
     notify: app.message,
     onStatus: app.indicators.setSync,
     confirmAction: (message: string) => window.confirm(message),
     exportJSON: app.exportJSON,
-    ready: () => !app.upgrading && !app.pending && !app.failure && !app.ime,
+    ready: () =>
+      !app.upgrading &&
+      !app.pending &&
+      !app.failure &&
+      !app.ime &&
+      !app.session?.hasConflict(),
   });
   if (signal.aborted) return app.sync.dispose();
   if (cloud) {

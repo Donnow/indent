@@ -15,6 +15,8 @@ if (process.argv.includes("--cloud")) {
   }
   try {
     await import("./e2e/browser.e2e.js");
+    await import("./e2e/recovery.e2e.js");
+    await import("./e2e/multi-window.e2e.js");
     await import("./e2e/directory.e2e.js");
     await import("./e2e/blocks.e2e.js");
     await import("./e2e/views.e2e.js");

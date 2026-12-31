@@ -154,14 +154,12 @@ export function createOperations(app: OperationState) {
       app.focusNode(app.get(app.list.items[app.positions.get(x.id) - 1]?.id));
       return;
     }
-    app.change("合并", ({ detach, patch, put }) => {
-      detach(x.id);
+    app.change("合并", ({ move: moveChildren, patch, put }) => {
       patch(prev.id, {
         t: prev.t + x.t,
-        c: prev.c.concat(x.c),
         note: [prev.note, x.note].filter(Boolean).join("\n") || undefined,
       });
-      for (const id of x.c) patch(id, { p: prev.id });
+      if (x.c.length) moveChildren(x.c.slice(), prev.id);
       put(x.id);
     });
     app.render();
@@ -309,21 +307,35 @@ export function createOperations(app: OperationState) {
         return;
       }
       const first = rows.shift();
-      for (const y of rows) if (y.p === first.id) y.p = x.id;
-      target = rows.at(-1) || x;
-      pos = rows.length ? target.t.length : left.length + first.t.length;
-      if (rows.length && right) {
-        if (target.lang != null || target.kind) rows.push(make(right));
+      const firstSubtreeIds = new Set<string>([first.id]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const y of rows) {
+          if (y.p && firstSubtreeIds.has(y.p) && !firstSubtreeIds.has(y.id)) {
+            firstSubtreeIds.add(y.id);
+            grew = true;
+          }
+        }
+      }
+      const firstSubtree = rows
+        .filter((y) => firstSubtreeIds.has(y.id))
+        .map((y) => (y.p === first.id ? { ...y, p: null } : y));
+      const siblingRows = rows.filter((y) => !firstSubtreeIds.has(y.id));
+      target = siblingRows.at(-1) || x;
+      pos = siblingRows.length ? target.t.length : left.length + first.t.length;
+      if (siblingRows.length && right) {
+        if (target.lang != null || target.kind) siblingRows.push(make(right));
         else target.t += right;
       }
       tx.patch(x.id, {
-        t: left + first.t + (rows.length ? "" : right),
-        c: first.c.concat(x.c),
+        t: left + first.t + (siblingRows.length ? "" : right),
         fold: false,
         ...(first.task ? { task: true, done: first.done } : {}),
         note: [x.note, first.note].filter(Boolean).join("\n") || undefined,
       });
-      if (rows.length) tx.insert(p.id, i + 1, rows);
+      if (firstSubtree.length) tx.insert(x.id, 0, firstSubtree);
+      if (siblingRows.length) tx.insert(p.id, i + 1, siblingRows);
     });
     app.search.clear();
     app.render();

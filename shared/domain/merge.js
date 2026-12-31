@@ -1,7 +1,24 @@
 import { validate } from "./model.ts";
 import { asText } from "./node-table.ts";
-export const same = (a, b) =>
-  a === b || JSON.stringify(a) === JSON.stringify(b);
+import { ranksBetween } from "./rank.ts";
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+      return false;
+    for (let i = 0; i < a.length; i++) if (!deepEqual(a[i], b[i])) return false;
+    return true;
+  }
+  const ka = Object.keys(a).filter((k) => a[k] !== undefined);
+  const kb = Object.keys(b).filter((k) => b[k] !== undefined);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka)
+    if (!Object.prototype.hasOwnProperty.call(b, k) || !deepEqual(a[k], b[k]))
+      return false;
+  return true;
+}
+export const same = (a, b) => deepEqual(a, b);
 const conflict = Symbol("conflict");
 function pick(b, l, r) {
   if (same(l, r) || same(r, b)) return l;
@@ -186,12 +203,20 @@ export function reconcile(local, base, delta, choice) {
     // Keep local conflicting fields on the original. Copy only the remote
     // content into a new node, never duplicate IDs or parent links.
     const copies = [];
-    for (const item of conflicts) {
+    const home = next.get("home");
+    let lastRank = null;
+    for (const cid of home.c) {
+      const r = next.get(cid)?.rank;
+      if (r && (lastRank === null || r > lastRank)) lastRank = r;
+    }
+    const copyRanks = ranksBetween(lastRank, null, conflicts.length);
+    conflicts.forEach((item, idx) => {
       const id = crypto.randomUUID();
       const copy = {
         ...item.remote,
         id,
         p: "home",
+        rank: copyRanks[idx],
         c: [],
         star: false,
         done: false,
@@ -207,8 +232,7 @@ export function reconcile(local, base, delta, choice) {
       next.set(id, copy);
       copies.push(id);
       touched.add(id);
-    }
-    const home = next.get("home");
+    });
     next.set("home", { ...home, c: home.c.concat(copies) });
     touched.add("home");
     validate([...next.values()]);

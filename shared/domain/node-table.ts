@@ -6,6 +6,7 @@ import type {
   NodeChange,
 } from "./outline.d.ts";
 import type { Transaction } from "./model.ts";
+import { rankBetween, ranksBetween } from "./rank.ts";
 
 type Get = (id: string) => N;
 export function column(name: string, id: string = crypto.randomUUID()): Column {
@@ -114,7 +115,13 @@ export function convertTable(x: N, ids: (suffix: string) => string) {
   delete parent.kind;
   delete parent.table;
   const group: N = x.c.length
-    ? { id: ids("group"), p: x.id, t: "表格内容", c: [] }
+    ? {
+        id: ids("group"),
+        p: x.id,
+        rank: rankBetween(null, null),
+        t: "表格内容",
+        c: [],
+      }
     : parent;
   const out = [parent];
   if (group !== parent) {
@@ -127,24 +134,38 @@ export function convertTable(x: N, ids: (suffix: string) => string) {
     legacy: { header: g.header, layout: g.layout },
   };
   const start = g.header ? 1 : 0;
+  const rowRanks = ranksBetween(
+    null,
+    null,
+    Math.max(0, g.cells.length - start),
+  );
   for (let r = start; r < g.cells.length; r++) {
     const vals = g.cells[r],
-      row: N = { id: ids("r" + r), p: group.id, c: [], t: vals[0] };
+      row: N = {
+        id: ids("r" + r),
+        p: group.id,
+        rank: rowRanks[r - start],
+        c: [],
+        t: vals[0],
+      };
     group.c.push(row.id);
     out.push(row);
-    for (let j = 1; j < vals.length; j++)
-      if (vals[j] !== "") {
-        const { id, name } = columns[j],
-          key = ids("r" + r + "c" + j);
-        row.c.push(key);
-        out.push({
-          id: key,
-          p: row.id,
-          c: [],
-          t: vals[j],
-          property: { id, name },
-        });
-      }
+    const propCols = [];
+    for (let j = 1; j < vals.length; j++) if (vals[j] !== "") propCols.push(j);
+    const propRanks = ranksBetween(null, null, propCols.length);
+    propCols.forEach((j, k) => {
+      const { id, name } = columns[j],
+        key = ids("r" + r + "c" + j);
+      row.c.push(key);
+      out.push({
+        id: key,
+        p: row.id,
+        rank: propRanks[k],
+        c: [],
+        t: vals[j],
+        property: { id, name },
+      });
+    });
   }
   return out;
 }
@@ -160,6 +181,10 @@ export function planTables(rows: N[]): NodeChange[] {
     if (x.kind === "table") {
       const g = x.table;
       const batch = convertTable(x, (s) => "grid:" + x.id + ":" + s);
+      if (x.c.length) {
+        const firstExistingRank = map.get(x.c[0])?.rank || "V";
+        batch[1].rank = rankBetween(null, firstExistingRank);
+      }
       for (const n of batch) {
         if (n.id.length > 256 || (n !== batch[0] && map.has(n.id)))
           throw Error("表格迁移编号冲突，原库未修改");

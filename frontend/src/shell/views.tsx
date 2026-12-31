@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { visit } from "./navigation.ts";
 import { visibleNodes } from "../features/outline/visibleNodes.ts";
 import { setPageTitle } from "../ui/title.ts";
@@ -35,6 +36,53 @@ export function createViews(
   });
   const rowActions = { app, ops, ed, dialogs, go };
   const disposers: (() => void)[] = [];
+  let alertHost: HTMLDivElement | null = null;
+  function StorageAlertBanner() {
+    const alert = app.indicators.storageAlert;
+    const conflict = app.indicators.localConflict;
+    return (
+      <>
+        <Show when={alert()}>
+          {(item) => (
+            <div
+              id="storage-alert"
+              class="storage-alert"
+              role="alert"
+              data-kind={item().kind}
+              data-code={item().code}
+            >
+              <span class="storage-alert-text">
+                本地未保存：{item().message}
+                （当前内容仍在内存中，刷新可能丢失）
+              </span>
+              <button
+                class="storage-alert-export"
+                onClick={() => app.exportJSON()}
+              >
+                导出当前内容
+              </button>
+            </div>
+          )}
+        </Show>
+        <Show when={!alert() && conflict()}>
+          {(item) => (
+            <div id="local-conflict-alert" class="storage-alert" role="alert">
+              <span class="storage-alert-text">
+                需要处理冲突：与另一窗口存在 {item().conflicts.length}{" "}
+                处并发修改，未确认前双方内容均已保留
+              </span>
+              <button
+                class="storage-alert-export"
+                onClick={() => app.openLocalConflictDialog()}
+              >
+                查看并处理冲突
+              </button>
+            </div>
+          )}
+        </Show>
+      </>
+    );
+  }
   // Rewrap the active textarea as the sidebar changes the writing width.
   let lastWidth = 0;
   const pageSize = new ResizeObserver(([entry]) => {
@@ -89,6 +137,10 @@ export function createViews(
     if (!disposers.length) {
       disposers.push(mount(() => <Header />, app.bar));
       disposers.push(mount(() => <Sidebar />, app.side));
+      alertHost = document.createElement("div");
+      alertHost.className = "storage-alert-host";
+      app.bar.after(alertHost);
+      disposers.push(mount(() => <StorageAlertBanner />, alertHost));
     }
     app.pop.hidden = true;
     if (app.current !== app.here().id) {
@@ -109,6 +161,8 @@ export function createViews(
     dispose() {
       pageSize.disconnect();
       for (const dispose of disposers.splice(0)) dispose();
+      alertHost?.remove();
+      alertHost = null;
     },
   };
 }

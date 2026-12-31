@@ -43,6 +43,13 @@ export async function executeSync(
   if (command.cursor !== state.rev) throw new Conflict();
   const rows = new Map(await repository.snapshot(state));
   if (
+    command.protocol !== 2 &&
+    [...rows.values()].some(
+      (x) => x && typeof x === "object" && "rank" in x && !("c" in x),
+    )
+  )
+    throw new InvalidBatch("此库已使用协议 v2 排序模型，请升级客户端后同步");
+  if (
     !command.nodeViews &&
     [...rows.values()].some(
       (x) => x && typeof x === "object" && ("view" in x || "property" in x),

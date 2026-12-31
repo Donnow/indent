@@ -96,6 +96,7 @@ export async function pull(
 ) {
   const parts = [];
   let nodeViews: boolean;
+  let protocol = 1;
   let offset = 0,
     rev = expected;
   do {
@@ -132,13 +133,14 @@ export async function pull(
       parts.push(part);
     }
     nodeViews = data.nodeViews === 1;
+    if (typeof data.protocol === "number") protocol = data.protocol;
     rev = data.rev;
     offset = data.next;
   } while (offset !== null);
   const delta = assemble(parts);
   for (const [id, node] of delta)
     if (node !== null && node?.id !== id) throw Error("同步节点编号异常");
-  return { rev, delta, nodeViews };
+  return { rev, delta, nodeViews, protocol };
 }
 
 export async function watchChanges(

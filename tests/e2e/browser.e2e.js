@@ -259,6 +259,15 @@ try {
   await saved();
   assert.equal(await rows.last().inputValue(), "拼音");
   const stale = await ctx.newPage();
+  await stale.addInitScript(() => {
+    // 模拟漏通知的旧标签页，验证并发改同一句话时不覆盖新内容且草稿可恢复
+    window.BroadcastChannel = undefined;
+    const origAdd = window.addEventListener.bind(window);
+    window.addEventListener = function (type, ...rest) {
+      if (type === "storage") return;
+      return origAdd(type, ...rest);
+    };
+  });
   await stale.goto(url);
   await stale.waitForSelector("#status");
   await rows.last().fill("新内容");
@@ -270,10 +279,16 @@ try {
       e.dispatchEvent(new Event("input"));
     }
   });
+  await stale.waitForSelector("#local-conflict-alert");
   await stale.waitForSelector("#status.error");
   await page.reload();
   await saved();
   assert.equal(await rows.last().inputValue(), "新内容");
+  assert.equal(
+    await stale.locator(".row textarea[data-field=t]").last().inputValue(),
+    "过期内容",
+  );
+  await stale.close();
   assert.deepEqual(errors, []);
   console.log("浏览器编辑、迁移、IME、恢复及多标签页保护通过");
   const isolation = await browser.newContext();

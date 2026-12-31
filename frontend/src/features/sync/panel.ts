@@ -108,8 +108,15 @@ export function showSyncPanel({
       );
       if (
         !problem.plan.structural &&
-        problem.plan.conflicts.every((item) =>
-          item.fields.every((k) => ["t", "note", "table", "image"].includes(k)),
+        problem.plan.conflicts.every(
+          (item) =>
+            item.fields.every((k) =>
+              ["t", "note", "table", "image", "property"].includes(k),
+            ) ||
+            ("kind" in item &&
+              ["text", "table", "property", "delete_edit", "field"].includes(
+                String(item.kind),
+              )),
         )
       )
         button("两个版本都保留", () => resolve("both"));

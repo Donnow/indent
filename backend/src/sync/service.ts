@@ -1,4 +1,6 @@
 import { validate } from "@indent/shared/domain/model.ts";
+import { toStoredNode } from "@indent/shared/domain/ops.ts";
+import type { Entry } from "@indent/shared/protocol/parts.ts";
 import { Conflict, type SyncRepository } from "./storage.ts";
 
 import type { Command } from "./schema.ts";
@@ -57,9 +59,34 @@ export async function executeSync(
   )
     throw new InvalidBatch("此库已使用节点视图，请升级客户端后同步");
   const seen = new Set<string>();
-  for (const [id, node] of command.entries) {
+  for (const [id] of command.entries) {
     if (seen.has(id)) throw new InvalidBatch("节点编号异常");
     seen.add(id);
+  }
+
+  let commitEntries: Entry[] = command.entries;
+  if (
+    command.protocol === 2 &&
+    rows.size > 0 &&
+    [...rows.values()].some((x) => x && typeof x === "object" && "c" in x)
+  ) {
+    let upgraded;
+    try {
+      upgraded = validate([...rows.values()]).map(toStoredNode);
+    } catch {
+      throw new InvalidBatch("现有同步库结构异常，请先导出备份");
+    }
+    rows.clear();
+    const extra: Entry[] = [];
+    for (const node of upgraded) {
+      const record: Record<string, unknown> = { ...node };
+      rows.set(node.id, record);
+      if (!seen.has(node.id)) extra.push([node.id, record]);
+    }
+    commitEntries = [...extra, ...command.entries];
+  }
+
+  for (const [id, node] of command.entries) {
     if (node === null) rows.delete(id);
     else rows.set(id, node);
   }
@@ -68,6 +95,6 @@ export async function executeSync(
   } catch {
     throw new InvalidBatch("拒绝无效树结构");
   }
-  const ack = await repository.commit(state, command.entries, command.op, rows);
+  const ack = await repository.commit(state, commitEntries, command.op, rows);
   return { ack };
 }

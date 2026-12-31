@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { validate } from "@indent/shared/domain/model.ts";
+import { toStoredNode } from "@indent/shared/domain/ops.ts";
 import { assemble } from "@indent/shared/protocol/wire.js";
 import type { Database } from "../storage/repository.ts";
 import { sqlite } from "./sqlite.ts";
@@ -55,14 +56,14 @@ export async function createSqliteBackup(
 
   const payload = JSON.stringify(
     {
-      version: 2,
+      version: 3,
       meta: {
         workspaceId: meta.id,
         rev: meta.rev,
         exportedAt: (options.now || new Date()).toISOString(),
         label,
       },
-      rows: validated,
+      rows: validated.map(toStoredNode),
     },
     null,
     2,

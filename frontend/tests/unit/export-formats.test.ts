@@ -75,6 +75,6 @@ test("纯文本、富文本 HTML、OPML、AI 上下文与 JSON 均输出有效�
 
   const json = buildExport(model, "proj", "json", opts);
   const parsed = JSON.parse(json.content);
-  assert.equal(parsed.version, 2);
+  assert.equal(parsed.version, 3);
   assert.equal(parsed.rows.length, 6);
 });

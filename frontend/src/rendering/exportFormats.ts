@@ -1,4 +1,5 @@
 import { asText } from "@indent/shared/domain/node-table.ts";
+import { toStoredNode } from "@indent/shared/domain/ops.ts";
 import type { Outline } from "@indent/shared/domain/model.ts";
 import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 import { tableMarkdown } from "@indent/shared/domain/table-data.js";
@@ -233,9 +234,9 @@ export function buildExport(
   options: ExportOptions,
 ): ExportOutput {
   if (format === "json") {
-    const rows = [...model.rows.values()];
+    const rows = Array.from(model.rows.values(), (x) => toStoredNode(x));
     return {
-      content: JSON.stringify({ version: 2, rows }, null, 2),
+      content: JSON.stringify({ version: 3, rows }, null, 2),
       extension: ".json",
       mime: "application/json",
       nodeCount: rows.length,

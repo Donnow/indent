@@ -82,7 +82,7 @@ test("本地保存失败后保留内存和撤销能力，停止继续写入及�
   expect(commit).toHaveBeenCalledTimes(1);
   expect(events.committed).not.toHaveBeenCalled();
 });
-test("远端提交成功才修改内存并清理旧历史", async () => {
+test("远端提交成功才修改内存，保留无关节点撤销并失效被外部改写的撤销帧", async () => {
   const { model, session, commit } = sessionFixture();
   await session.deleteSubtrees(["b"]).saved;
   const gate = Promise.withResolvers<void>();
@@ -96,5 +96,10 @@ test("远端提交成功才修改内存并清理旧历史", async () => {
   gate.resolve();
   await pending;
   expect(model.rows.get("a").t).toBe("远端");
-  expect(session.restore()).toBeUndefined();
+  // 远端仅修改节点 a，本地对无关节点 b 的撤销能力保持可用且不覆盖 a
+  const undone = session.restore();
+  expect(undone).toBeDefined();
+  await undone.saved;
+  expect(model.rows.has("b")).toBe(true);
+  expect(model.rows.get("a").t).toBe("远端");
 });

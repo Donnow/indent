@@ -12,7 +12,7 @@ export function createHeader(
   render: () => void,
   content: () => void,
 ) {
-  const { saving, sync, title } = app.indicators;
+  const { saving, sync, title, localConflict } = app.indicators;
   const [bar, updateBar] = createSignal({
     chain: [] as OutlineNode[],
     back: false,
@@ -146,7 +146,20 @@ export function createHeader(
             本地未保存 · 导出
           </button>
         </Show>
-        <Show when={!open() && sync().error && !saving().failure}>
+        <Show when={!open() && !saving().failure && localConflict()}>
+          <button
+            class="error alert"
+            title="需要处理多窗口冲突 · 点击对照两个版本"
+            onClick={() => app.openLocalConflictDialog()}
+          >
+            需要处理冲突
+          </button>
+        </Show>
+        <Show
+          when={
+            !open() && sync().error && !saving().failure && !localConflict()
+          }
+        >
           <button
             class="error alert"
             title={

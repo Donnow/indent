@@ -25,6 +25,7 @@ export const command = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("push"),
+    protocol: z.literal(2).optional(),
     nodeViews: z.literal(1).optional(),
     id: z.string(),
     cursor,

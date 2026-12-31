@@ -92,7 +92,7 @@ try {
     await upgrader.evaluate(
       () =>
         new Promise((resolve, reject) => {
-          const req = indexedDB.open("wf-outline-1212", 4);
+          const req = indexedDB.open("wf-outline-1212", 5);
           req.onupgradeneeded = () => {};
           req.onsuccess = () => {
             req.result.close();
@@ -117,7 +117,7 @@ try {
       page.click("#storage-alert .storage-alert-export"),
     ]);
     const exported = await readDownloadJson(download);
-    assert.equal(exported.version, 2);
+    assert.equal(exported.version, 3);
     assert.ok(
       exported.rows.some((x) => x.t === "升级后仍留在内存的最后输入"),
       "导出的 JSON 必须包含升级后最后一次输入",
@@ -163,7 +163,7 @@ try {
       page.click("#status"),
     ]);
     const exported = await readDownloadJson(download);
-    assert.equal(exported.version, 2);
+    assert.equal(exported.version, 3);
     assert.ok(
       exported.rows.some((x) => x.t === "清库后最后一次输入"),
       "导出的 JSON 必须包含清库后最后一次输入",
@@ -190,8 +190,8 @@ try {
       // 建立账号 A 的库并写入数据
       const storeA = await openStore(dbName, { owner: "account-a" });
       assertRows: {
-        const home = { id: "home", p: null, c: ["n1"], t: "首页" };
-        const n1 = { id: "n1", p: "home", c: [], t: secretText };
+        const home = { id: "home", p: null, rank: "", t: "首页" };
+        const n1 = { id: "n1", p: "home", rank: "V", t: secretText };
         await storeA.commit(
           [
             ["home", undefined, home],
@@ -222,8 +222,8 @@ try {
       // 测试异常断连后底层库身份（instanceId）被替换为新库：必须拦截并保护新库数据
       const dbName2 = "recovery-replace-" + crypto.randomUUID();
       const s1 = await openStore(dbName2, { owner: "account-a" });
-      const home = { id: "home", p: null, c: ["n1"], t: "首页" };
-      const n1 = { id: "n1", p: "home", c: [], t: secretText };
+      const home = { id: "home", p: null, rank: "", t: "首页" };
+      const n1 = { id: "n1", p: "home", rank: "V", t: secretText };
       await s1.commit(
         [
           ["home", undefined, home],
@@ -235,7 +235,7 @@ try {
 
       // 先在磁盘上将库身份与节点内容改写为“新库”，模拟底层库被替换
       const mutator = await new Promise((resolve, reject) => {
-        const req = indexedDB.open(dbName2, 3);
+        const req = indexedDB.open(dbName2, 4);
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
@@ -243,7 +243,7 @@ try {
         const tx = mutator.transaction(["meta", "nodes"], "readwrite");
         tx.objectStore("meta").put("brand-new-instance-id", "instanceId");
         tx.objectStore("nodes").put(
-          { id: "n1", p: "home", c: [], t: "新库宝贵内容" },
+          { id: "n1", p: "home", rank: "V", t: "新库宝贵内容" },
           "n1",
         );
         tx.oncomplete = () => resolve(undefined);

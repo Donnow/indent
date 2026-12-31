@@ -49,6 +49,7 @@ export type DialogState = Editing &
     | "replaceRows"
     | "restore"
   > & {
+    session?: Pick<AppState["session"], "catchUp">;
     db: Pick<AppState["db"], "versions" | "read">;
     model: {
       rows: ReadonlyMap<
@@ -74,6 +75,7 @@ export type ViewState = Selection &
     | "hideStars"
     | "message"
     | "navList"
+    | "openLocalConflictDialog"
     | "parent"
     | "pop"
     | "search"

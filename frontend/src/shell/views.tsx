@@ -39,28 +39,48 @@ export function createViews(
   let alertHost: HTMLDivElement | null = null;
   function StorageAlertBanner() {
     const alert = app.indicators.storageAlert;
+    const conflict = app.indicators.localConflict;
     return (
-      <Show when={alert()}>
-        {(item) => (
-          <div
-            id="storage-alert"
-            class="storage-alert"
-            role="alert"
-            data-kind={item().kind}
-            data-code={item().code}
-          >
-            <span class="storage-alert-text">
-              本地未保存：{item().message}（当前内容仍在内存中，刷新可能丢失）
-            </span>
-            <button
-              class="storage-alert-export"
-              onClick={() => app.exportJSON()}
+      <>
+        <Show when={alert()}>
+          {(item) => (
+            <div
+              id="storage-alert"
+              class="storage-alert"
+              role="alert"
+              data-kind={item().kind}
+              data-code={item().code}
             >
-              导出当前内容
-            </button>
-          </div>
-        )}
-      </Show>
+              <span class="storage-alert-text">
+                本地未保存：{item().message}
+                （当前内容仍在内存中，刷新可能丢失）
+              </span>
+              <button
+                class="storage-alert-export"
+                onClick={() => app.exportJSON()}
+              >
+                导出当前内容
+              </button>
+            </div>
+          )}
+        </Show>
+        <Show when={!alert() && conflict()}>
+          {(item) => (
+            <div id="local-conflict-alert" class="storage-alert" role="alert">
+              <span class="storage-alert-text">
+                需要处理冲突：与另一窗口存在 {item().conflicts.length}{" "}
+                处并发修改，未确认前双方内容均已保留
+              </span>
+              <button
+                class="storage-alert-export"
+                onClick={() => app.openLocalConflictDialog()}
+              >
+                查看并处理冲突
+              </button>
+            </div>
+          )}
+        </Show>
+      </>
     );
   }
   // Rewrap the active textarea as the sidebar changes the writing width.

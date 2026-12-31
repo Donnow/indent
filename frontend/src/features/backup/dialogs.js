@@ -14,7 +14,8 @@ export function createBackupDialogs(app) {
           text = await file.text();
         if (/\.json$/i.test(file.name)) {
           const data = JSON.parse(text);
-          if (data.version === 2) await app.replaceRows(data.rows);
+          if (data.version === 3 || data.version === 2)
+            await app.replaceRows(data.rows);
           else if (data.root) await app.replaceRows(migrate(data.root));
           else throw Error("不支持的备份格式");
         } else {
@@ -40,6 +41,7 @@ export function createBackupDialogs(app) {
       app.exportJSON();
       return;
     }
+    await app.session?.catchUp?.();
     const d = dialog("历史版本与备份");
     el(
       d,

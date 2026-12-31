@@ -40,7 +40,7 @@ test("部署前与定时备份导出校验通过的 JSON 快照并按保留份�
     assert.equal(r3.pruned.length, 1);
 
     const saved = JSON.parse(readFileSync(r3.file, "utf8"));
-    assert.equal(saved.version, 2);
+    assert.equal(saved.version, 3);
     assert.equal(saved.meta.rev, 1);
     assert.equal(saved.rows.length, 2);
   } finally {

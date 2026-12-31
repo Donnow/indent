@@ -22,7 +22,7 @@ export function createSidebar(
   },
 ) {
   let navHost: HTMLDivElement;
-  const { title, saving, sync } = app.indicators;
+  const { title, saving, sync, localConflict } = app.indicators;
   const appEnv = import.meta.env.VITE_APP_ENV;
   const envLabel =
     appEnv && appEnv !== "production"
@@ -106,21 +106,33 @@ export function createSidebar(
             title={
               saving().failure
                 ? "本地未保存：" + saving().failure + " · 点击立即导出完整备份"
-                : !saving().pending &&
-                    ["离线", "待同步", "待解锁", "已暂停", "等待重试"].includes(
-                      sync().label,
-                    )
-                  ? "本地已保存，等待同步 · 点击查看历史版本与备份"
-                  : "历史版本与备份"
+                : localConflict()
+                  ? "需要处理冲突 · 点击对照两个版本"
+                  : !saving().pending &&
+                      [
+                        "离线",
+                        "待同步",
+                        "待解锁",
+                        "已暂停",
+                        "等待重试",
+                      ].includes(sync().label)
+                    ? "本地已保存，等待同步 · 点击查看历史版本与备份"
+                    : "历史版本与备份"
             }
-            classList={{ error: !!saving().failure }}
-            onClick={() => dialogs.versions()}
+            classList={{ error: !!saving().failure || !!localConflict() }}
+            onClick={() =>
+              localConflict()
+                ? app.openLocalConflictDialog()
+                : dialogs.versions()
+            }
           >
             {saving().failure
               ? "本地未保存 · 导出"
-              : saving().pending
-                ? "保存中…"
-                : "已保存"}
+              : localConflict()
+                ? "需要处理冲突"
+                : saving().pending
+                  ? "保存中…"
+                  : "已保存"}
           </button>
         </div>
       </>

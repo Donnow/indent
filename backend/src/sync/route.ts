@@ -45,10 +45,14 @@ export async function syncResponse(
   }
   try {
     const payload = await executeSync(repository, parsed);
-    if (parsed.action === "head" && options.notifier)
-      return Response.json({ ...payload, live: true });
+    if (parsed.action === "head")
+      return Response.json({
+        ...payload,
+        protocol: 2,
+        ...(options.notifier ? { live: true } : {}),
+      });
     if (parsed.action === "pull")
-      return Response.json({ ...payload, nodeViews: 1 });
+      return Response.json({ ...payload, protocol: 2, nodeViews: 1 });
     if (parsed.action === "push") options.notifier?.notify();
     return Response.json(payload);
   } catch (err) {

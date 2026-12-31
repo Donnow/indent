@@ -1,4 +1,5 @@
 import { createSignal, onCleanup } from "solid-js";
+import type { LocalConflictState } from "../document/editSession.ts";
 
 export interface StorageAlert {
   message: string;
@@ -12,6 +13,8 @@ export function createIndicators() {
   const [storageAlert, setStorageAlert] = createSignal<StorageAlert | null>(
     null,
   );
+  const [localConflict, setLocalConflict] =
+    createSignal<LocalConflictState | null>(null);
   // Only mounted rows subscribe. The outline itself stays a plain indexed Map.
   const titles = new Map<string, Set<(value: string) => void>>();
   function title(id: string, initial: string) {
@@ -35,6 +38,8 @@ export function createIndicators() {
     setSync,
     storageAlert,
     setStorageAlert,
+    localConflict,
+    setLocalConflict,
     title,
     rename,
   };

@@ -56,7 +56,7 @@ test("先核对逐格内容，保留旧表、重名列、空行、子树和引�
   expect(g.align).toEqual(old[1].table.align);
   expect(planTables([...db.rows.values()])).toEqual([]);
   db.apply(changes, 1);
-  expect([...db.rows.values()]).toEqual(old);
+  expect([...db.rows.values()]).toEqual(validate(old));
 });
 test("无表头首行仍是数据，仅表头不生成假记录，编号冲突中止", () => {
   const rows = fixture(false),

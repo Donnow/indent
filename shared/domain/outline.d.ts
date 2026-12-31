@@ -6,12 +6,24 @@ export interface TableGrid {
   cells: string[][];
 }
 
-export interface OutlineNode {
-  property?: { id: string; name: string };
-  view?: NodeView;
+export interface Column {
+  id: string;
+  name: string;
+  width: number;
+  align: "left" | "center" | "right";
+  original?: string;
+}
+
+export interface NodeView {
+  mode: "table" | "outline";
+  columns: Column[];
+  legacy?: { header: boolean; layout?: string };
+}
+
+export interface StoredNode {
   id: string;
   p: string | null;
-  c: string[];
+  rank: string;
   t: string;
   note?: string;
   fold?: boolean;
@@ -23,6 +35,44 @@ export interface OutlineNode {
   kind?: "table" | "image" | "quote" | "math" | "divider";
   table?: TableGrid;
   image?: string;
+  property?: { id: string; name: string };
+  view?: NodeView;
+}
+
+/**
+ * In-memory outline node with derived ordered child IDs `c`.
+ * `c` is maintained by `Outline` from `(p, rank)` and is never persisted.
+ */
+export interface OutlineNode extends Omit<StoredNode, "rank"> {
+  rank?: string;
+  c: string[];
+}
+
+export type EditableFields = Omit<
+  StoredNode,
+  "id" | "p" | "rank" | "t" | "note"
+>;
+
+export type TextField = "t" | "note";
+
+export type Op =
+  | { type: "create"; node: StoredNode }
+  | { type: "delete"; id: string }
+  | { type: "move"; id: string; p: string; rank: string }
+  | { type: "patch"; id: string; fields: Partial<EditableFields> }
+  | {
+      type: "text";
+      id: string;
+      field: TextField;
+      pos: number;
+      del: number;
+      ins: string;
+    };
+
+export interface TxBatch {
+  txId: string;
+  label: string;
+  ops: Op[];
 }
 
 export type NodeChange = [
@@ -42,18 +92,6 @@ export interface SyncLink {
   cursor: number;
   device: string;
   live: boolean;
+  protocol?: number;
   flight?: SyncFlight | null;
-}
-
-export interface Column {
-  id: string;
-  name: string;
-  width: number;
-  align: "left" | "center" | "right";
-  original?: string;
-}
-export interface NodeView {
-  mode: "table" | "outline";
-  columns: Column[];
-  legacy?: { header: boolean; layout?: string };
 }

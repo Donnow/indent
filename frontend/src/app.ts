@@ -1,4 +1,4 @@
-import { cloud, dbName } from "./infrastructure/account.ts";
+import { accountId, cloud, dbName } from "./infrastructure/account.ts";
 import { enter, guardAccount, accountPanel } from "./shell/account.ts";
 import "katex/dist/katex.min.css";
 import { syncController } from "./features/sync/controller.js";
@@ -147,7 +147,10 @@ document.addEventListener(
 
 async function boot() {
   if (cloud && !(await enter())) return;
-  app.db = await openStore(dbName());
+  app.db = await openStore(dbName(), {
+    owner: cloud ? accountId() : "local",
+    onFault: (fault) => app.handleStorageFault(fault),
+  });
   if (signal.aborted) return app.db.close();
   let rows = await app.db.load(),
     state;

@@ -1,8 +1,17 @@
 import { createSignal, onCleanup } from "solid-js";
 
+export interface StorageAlert {
+  message: string;
+  kind: string;
+  code: string;
+}
+
 export function createIndicators() {
   const [saving, setSaving] = createSignal({ pending: 0, failure: "" });
   const [sync, setSync] = createSignal({ label: "仅本地", error: false });
+  const [storageAlert, setStorageAlert] = createSignal<StorageAlert | null>(
+    null,
+  );
   // Only mounted rows subscribe. The outline itself stays a plain indexed Map.
   const titles = new Map<string, Set<(value: string) => void>>();
   function title(id: string, initial: string) {
@@ -19,5 +28,14 @@ export function createIndicators() {
   function rename(id: string, value: string) {
     titles.get(id)?.forEach((update) => update(value));
   }
-  return { saving, setSaving, sync, setSync, title, rename };
+  return {
+    saving,
+    setSaving,
+    sync,
+    setSync,
+    storageAlert,
+    setStorageAlert,
+    title,
+    rename,
+  };
 }

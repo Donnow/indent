@@ -65,6 +65,7 @@ export type ViewState = Selection &
     | "bar"
     | "current"
     | "expanded"
+    | "exportJSON"
     | "forward"
     | "get"
     | "here"

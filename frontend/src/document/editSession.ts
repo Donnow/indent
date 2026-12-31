@@ -11,11 +11,16 @@ import {
   type Previous,
 } from "./applyRemote.ts";
 
+interface FailureDetail {
+  kind?: string;
+  code?: string;
+}
+
 interface SessionEvents {
   bookmark(): { current: string; focus?: string; field?: string; pos?: number };
   status(state: { pending: number; failure: string }): void;
   committed(source: "local" | "remote"): void;
-  failed(message: string): void;
+  failed(message: string, detail?: FailureDetail): void;
 }
 
 interface SessionOptions {
@@ -48,6 +53,28 @@ export function createEditSession(
     events.status({ pending: pending + (queued ? 1 : 0), failure });
   }
 
+  function fail(
+    message: string,
+    detail?: FailureDetail,
+    toastPrefix = "未保存：",
+  ) {
+    if (queued) {
+      const batch = queued;
+      queued = null;
+      if (batch.timer !== undefined) clearTimeout(batch.timer);
+      batch.resolve(false);
+    }
+    const first = !failure;
+    if (first) failure = message || "本地写入失败";
+    reportStatus();
+    if (first)
+      events.failed(toastPrefix + failure + "。请立即导出备份", detail);
+  }
+
+  function reportFault(message: string, detail?: FailureDetail) {
+    fail(message, detail, "本地未保存：");
+  }
+
   // Invoke commit before yielding: IndexedDB orders transactions by creation.
   async function persist(changes: NodeChange[], label: string) {
     remote.interrupt();
@@ -57,10 +84,10 @@ export function createEditSession(
     try {
       await db.commit(changes, label);
     } catch (err) {
-      if (!failure) {
-        failure = err.message || "本地写入失败";
-        events.failed("未保存：" + failure + "。请立即导出备份");
-      }
+      fail(err?.message || "本地写入失败", {
+        kind: err?.kind,
+        code: err?.code,
+      });
       return false;
     } finally {
       pending--;
@@ -162,8 +189,13 @@ export function createEditSession(
       }
     } catch (err) {
       if (!err.retry) {
-        failure = err.message || "同步写入失败";
-        events.failed("同步写入失败，请导出本地备份");
+        if (!failure) {
+          failure = err.message || "同步写入失败";
+          events.failed("同步写入失败，请导出本地备份", {
+            kind: err?.kind,
+            code: err?.code,
+          });
+        }
       }
       throw err;
     } finally {
@@ -194,6 +226,7 @@ export function createEditSession(
     flush,
     endGroup,
     interrupt: remote.interrupt,
+    reportFault,
   };
 }
 export type EditSession = ReturnType<typeof createEditSession>;

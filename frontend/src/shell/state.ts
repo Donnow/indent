@@ -68,7 +68,33 @@ export function createAppState(dom: Elements, navigation: Navigation) {
           backups.scheduleBackup();
           if (source === "local") app.sync?.dirty();
         },
-        failed: app.message,
+        failed(message, detail) {
+          if (!app.indicators.storageAlert()) {
+            app.indicators.setStorageAlert({
+              message: app.failure || message,
+              kind: detail?.kind || "unknown",
+              code: detail?.code || "write_failed",
+            });
+          }
+          app.message(message);
+        },
+      });
+    },
+    handleStorageFault(fault: {
+      kind: string;
+      code: string;
+      recoverable: boolean;
+      message: string;
+    }) {
+      if (fault.recoverable) return;
+      app.indicators.setStorageAlert({
+        message: fault.message,
+        kind: fault.kind,
+        code: fault.code,
+      });
+      session?.reportFault(fault.message, {
+        kind: fault.kind,
+        code: fault.code,
       });
     },
     db: null as Awaited<ReturnType<typeof openStore>>,

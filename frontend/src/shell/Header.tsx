@@ -138,13 +138,25 @@ export function createHeader(
           </For>
         </div>
         <Show when={!open() && saving().failure}>
-          <button class="error alert" onClick={dialogs.versions}>
-            保存失败 · 导出
+          <button
+            class="error alert"
+            title={"本地未保存：" + saving().failure}
+            onClick={dialogs.versions}
+          >
+            本地未保存 · 导出
           </button>
         </Show>
         <Show when={!open() && sync().error && !saving().failure}>
-          <button class="error alert" onClick={() => app.sync?.panel()}>
-            {sync().label}
+          <button
+            class="error alert"
+            title={
+              sync().label === "有冲突"
+                ? "需要处理冲突 · 点击查看两个版本"
+                : "设备同步 · " + sync().label
+            }
+            onClick={() => app.sync?.panel()}
+          >
+            {sync().label === "有冲突" ? "需要处理冲突" : sync().label}
           </button>
         </Show>
         <Show

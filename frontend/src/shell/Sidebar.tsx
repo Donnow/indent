@@ -86,7 +86,15 @@ export function createSidebar(
         <div class="side-foot">
           <button
             id="sync"
-            title={"设备同步 · " + sync().label}
+            title={
+              sync().label === "有冲突"
+                ? "需要处理冲突 · 点击查看两个版本"
+                : ["离线", "待同步", "待解锁", "已暂停", "等待重试"].includes(
+                      sync().label,
+                    )
+                  ? "本地已保存，等待同步 · " + sync().label
+                  : "设备同步 · " + sync().label
+            }
             classList={{ error: sync().error }}
             onClick={() => app.sync?.panel()}
           >
@@ -95,12 +103,21 @@ export function createSidebar(
           </button>
           <button
             id="status"
-            title={saving().failure || "历史版本与备份"}
+            title={
+              saving().failure
+                ? "本地未保存：" + saving().failure + " · 点击立即导出完整备份"
+                : !saving().pending &&
+                    ["离线", "待同步", "待解锁", "已暂停", "等待重试"].includes(
+                      sync().label,
+                    )
+                  ? "本地已保存，等待同步 · 点击查看历史版本与备份"
+                  : "历史版本与备份"
+            }
             classList={{ error: !!saving().failure }}
             onClick={() => dialogs.versions()}
           >
             {saving().failure
-              ? "保存失败 · 导出"
+              ? "本地未保存 · 导出"
               : saving().pending
                 ? "保存中…"
                 : "已保存"}

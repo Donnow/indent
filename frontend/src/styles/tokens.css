@@ -66,11 +66,17 @@
 
   /* 强调色与语义色 */
   --accent-ink: #245785;
+  --accent-ink-hover: #1d4970;
   --accent-ink-focus: #5a82a8;
+  --accent-ink-ring: rgba(36, 87, 133, 0.14);
+  --accent-ink-border: rgba(36, 87, 133, 0.3);
   --drop-line: var(--accent-ink);
   --accent-seal: #f15a39;
   --accent-seal-dark: #ff7654;
   --danger: #b8382c;
+  --danger-bg: rgba(184, 56, 44, 0.07);
+  --danger-border: rgba(184, 56, 44, 0.35);
+  --danger-ring: rgba(184, 56, 44, 0.14);
 
   /* 阴影与遮罩 */
   --paper-shadow: 0 4px 20px rgba(8, 16, 24, 0.28);

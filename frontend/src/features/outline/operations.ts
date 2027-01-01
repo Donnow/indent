@@ -109,22 +109,85 @@ export function createOperations(app: OperationState) {
       );
   }
 
-  function move(ids: string[], parentId: string, beforeId?: string) {
-    const result = app.change(ids.length === 1 ? "移动" : "批量缩进", (tx) =>
-      tx.move(ids, parentId, beforeId),
-    );
-    if (!result) return;
+  function move(
+    ids: string[],
+    parentId: string,
+    beforeId?: string,
+    options?: { label?: string; focus?: boolean },
+  ) {
+    const active =
+      typeof document !== "undefined" ? document.activeElement : null;
+    const editing =
+      typeof HTMLTextAreaElement !== "undefined" &&
+      active instanceof HTMLTextAreaElement &&
+      active.dataset.node === ids[0];
+    const field = editing ? active.dataset.field : "t";
+    const start = editing ? active.selectionStart : null;
+    const end = editing ? active.selectionEnd : null;
+    const dir = editing ? active.selectionDirection : undefined;
+    const label = options?.label ?? (ids.length === 1 ? "移动" : "批量缩进");
+    const result = app.change(label, (tx) => tx.move(ids, parentId, beforeId));
+    if (!result) return false;
     app.render();
-    app.focusNode(app.get(ids[0]));
+    if (options?.focus === false && !editing) return true;
+    const next = app.focusNode(app.get(ids[0]), field, start ?? Infinity);
+    if (next && editing && start != null && end != null)
+      next.setSelectionRange(start, end, dir);
+    return true;
   }
 
-  function indent(x: OutlineNode, out: boolean) {
-    const p = app.parent(x),
-      i = p.c.indexOf(x.id);
-    if (out && p.id !== app.current)
-      move([x.id], p.p, app.parent(p).c[app.parent(p).c.indexOf(p.id) + 1]);
-    else if (!out && i && app.positions.has(p.c[i - 1]))
-      move([x.id], p.c[i - 1]);
+  function findAdjacentSibling(x: OutlineNode, delta: -1 | 1): number {
+    if (!x?.p || x.id === app.current) return -1;
+    const p = app.parent(x);
+    if (!p) return -1;
+    const i = p.c.indexOf(x.id);
+    if (i < 0) return -1;
+    for (let j = i + delta; j >= 0 && j < p.c.length; j += delta) {
+      if (app.positions.has(p.c[j])) return j;
+    }
+    return -1;
+  }
+
+  function canIndent(x?: OutlineNode): boolean {
+    if (!x?.p || x.id === app.current) return false;
+    const p = app.parent(x);
+    if (!p) return false;
+    const i = p.c.indexOf(x.id);
+    return i > 0 && app.positions.has(p.c[i - 1]);
+  }
+
+  function canOutdent(x?: OutlineNode): boolean {
+    if (!x?.p || x.id === app.current) return false;
+    const p = app.parent(x);
+    return !!p && p.id !== app.current && !!p.p;
+  }
+
+  function canMoveSibling(x: OutlineNode | undefined, delta: -1 | 1): boolean {
+    return !!x && findAdjacentSibling(x, delta) >= 0;
+  }
+
+  function indent(x: OutlineNode, out: boolean, focus = true) {
+    if (out) {
+      if (!canOutdent(x)) return false;
+      const p = app.parent(x);
+      const gp = app.parent(p);
+      return move([x.id], p.p, gp.c[gp.c.indexOf(p.id) + 1], { focus });
+    }
+    if (!canIndent(x)) return false;
+    const p = app.parent(x);
+    const i = p.c.indexOf(x.id);
+    return move([x.id], p.c[i - 1], undefined, { focus });
+  }
+
+  function moveSibling(x: OutlineNode, delta: -1 | 1, focus = true) {
+    const targetIdx = findAdjacentSibling(x, delta);
+    if (targetIdx < 0) return false;
+    const p = app.parent(x);
+    const beforeId = delta < 0 ? p.c[targetIdx] : p.c[targetIdx + 1];
+    return move([x.id], p.id, beforeId, {
+      label: delta < 0 ? "上移" : "下移",
+      focus,
+    });
   }
 
   function merge(x: OutlineNode) {
@@ -431,7 +494,11 @@ export function createOperations(app: OperationState) {
     add,
     removeNodes,
     move,
+    canIndent,
+    canOutdent,
+    canMoveSibling,
     indent,
+    moveSibling,
     merge,
     duplicate,
     selectionPart,

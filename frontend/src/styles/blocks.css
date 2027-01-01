@@ -417,3 +417,9 @@ article > .record-head {
     opacity: 1;
   }
 }
+@media (max-width: 780px) {
+  .sheet .cell:focus,
+  .record-cell textarea.cell:focus {
+    font-size: 16px;
+  }
+}

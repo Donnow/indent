@@ -16,7 +16,7 @@
 
 ## 响应式界面与编辑器
 
-- `frontend/src/shell/Header.tsx`、`frontend/src/shell/Sidebar.tsx` 和 `frontend/src/features/outline/OutlineRow.tsx` 分别负责顶栏、侧栏和大纲行。`frontend/src/shell/views.tsx` 组装这些组件并协调导航、搜索和结构变更。
+- `frontend/src/shell/Header.tsx`、`frontend/src/shell/Sidebar.tsx`、`frontend/src/shell/MobileBar.tsx` 和 `frontend/src/features/outline/OutlineRow.tsx` 分别负责顶栏、侧栏、移动端吸顶编辑工具条和大纲行。`frontend/src/shell/views.tsx` 组装这些组件并协调导航、搜索和结构变更。
 - `frontend/src/shell/signals.ts` 提供保存状态、同步状态和标题订阅。树模型仍然使用 Map。输入只通知可见的同节点标题，未挂载节点无需创建 Signal。每个虚拟行创建独立的 Solid 根，移出窗口或重置列表时调用 dispose 释放订阅。
 - 文本框、输入法、属性前缀、统一节点表格和弹窗继续使用直接 DOM 操作。Solid 管理行外壳，编辑器管理行内输入元素，避免保存状态变化重建输入框。移动或折叠等结构操作仍重算可见列表。`visibleNodes.ts` 在父节点处于表格视图时自动隐藏无子项、无备注的简单属性行，由 `records.ts` 按行投影呈现；展开记录后仍复用大纲编辑器编辑普通子项及带子项的属性。
 - 页面退出或初始化失败时，入口停止编辑器。模块分别取消自己的请求、定时器、事件监听、动画帧及观察器。进入浏览器前进后退缓存时只暂停同步，页面恢复时复用原编辑器。启动失败时数据库仍可用于备份恢复。
@@ -33,7 +33,7 @@
 
 菜单、快捷键和多选调用 [operations.ts](../frontend/src/features/outline/operations.ts)。删除时传入 ID，[编辑会话](../frontend/src/document/editSession.ts) 负责把整次操作记为一个可撤销的提交。[树模型](../shared/domain/model.ts) 先收集全部后代，跳过重复节点，每个保留的父节点只重写一次。若选择中包含根节点或已失效 ID，整个删除不产生变更。粘贴替换也在同一事务里复用子树删除。
 
-拖拽、单条和批量缩进统一使用事务的 `move`。它检查连续同级范围、目标父节点、插入锚点和祖先链。界面只在操作生效后重绘并恢复焦点。
+拖拽、单条和批量缩进以及同级上下移动（`moveSibling`）统一使用事务的 `move`。它检查连续同级范围、目标父节点、插入锚点和祖先链。界面只在操作生效后重绘，编辑态下保留原输入框焦点与选区，非编辑态菜单触发时不强行弹出软键盘。
 
 ### 同步推送
 

@@ -127,5 +127,13 @@ export function createHistory(now = Date.now) {
     undo.length = redo.length = 0;
   }
 
-  return { record, restore, rebase, clear, endGroup };
+  return {
+    record,
+    restore,
+    rebase,
+    clear,
+    endGroup,
+    canUndo: () => undo.length > 0,
+    canRedo: () => redo.length > 0,
+  };
 }

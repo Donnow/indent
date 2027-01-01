@@ -24,12 +24,20 @@ export function spaceCjkHtml(html: string): string {
   });
 }
 
+// Match code and escaped backslashes/dollars first. A failed opener leaves
+// the next dollar available to start another expression.
+export const inlineTokens =
+  /`[^`]*`|\\[\\$]|(?<!\$)\$(?![\s$])(?:[^\r\n$\\`]|\\.)+(?<!\s)\$(?![\d$])/g;
+
+const protectedSpans = new RegExp(
+  `(${inlineTokens.source}|https?://[^\\s\\u4e00-\\u9fff\\u3400-\\u4dbf]+)`,
+  "g",
+);
+
 // Explicit source-level spacing formatter for the optional menu command.
 // Skips inline code, LaTeX math, and URLs.
 export function formatCjkSpacing(text: string): string {
-  const parts = text.split(
-    /(`[^`]*`|\$[^\n$]+?\$|https?:\/\/[^\s\u4e00-\u9fff\u3400-\u4dbf]+)/g,
-  );
+  const parts = text.split(protectedSpans);
   return parts
     .map((part, index) =>
       index % 2 === 1

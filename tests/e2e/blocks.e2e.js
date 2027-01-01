@@ -107,6 +107,19 @@ try {
   await type("公式 $x^2$");
   await press("Enter");
   assert.equal(await page.locator(".katex").count(), 2);
+  const prices = "黑五报价 $10.60（套餐 A）/ $18.66（套餐 B）→ 售罄";
+  await type(prices);
+  await press("Enter");
+  const priceRow = page.locator("article .row").filter({ hasText: "黑五报价" });
+  async function checkPrices() {
+    const preview = priceRow
+      .locator(".preview")
+      .filter({ hasText: "黑五报价" });
+    await preview.waitFor();
+    assert.equal(await preview.textContent(), prices);
+    assert.equal(await preview.locator(".katex").count(), 0);
+  }
+  await checkPrices();
   await type("---");
   await press("Enter");
   await press("Enter");
@@ -145,6 +158,10 @@ try {
   await saved();
   assert.equal(await page.locator(".picture img").count(), 1);
   assert.equal(await page.locator(".katex").count(), 2);
+  await checkPrices();
+  const priceInput = priceRow.locator("textarea").first();
+  await priceInput.click();
+  assert.equal(await priceInput.inputValue(), prices);
   assert.equal(await cells.count(), 13);
   assert.equal(await cells.first().inputValue(), "事项");
   await page.locator(".col-action").first().click();

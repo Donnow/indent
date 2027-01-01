@@ -81,8 +81,8 @@ export function createDialogs(app, ops, blocks) {
       opts.push(
         ["bold", "规范中英文空格", () => ops.formatSpacing(x)],
         ["save", "导出与预览…", () => openExportDialog(app, x.id, "markdown")],
-        ["left", "撤销", () => app.restore()],
-        ["right", "重做", () => app.restore(true)],
+        ["undo", "撤销", () => app.restore()],
+        ["redo", "重做", () => app.restore(true)],
       );
     } else {
       opts.push(
@@ -104,6 +104,26 @@ export function createDialogs(app, ops, blocks) {
                 () => ops.edit(x, { bold: !x.bold }),
               ],
             ];
+            if (ops.canOutdent(x))
+              format.push([
+                "outdent",
+                "减少缩进",
+                () => ops.indent(x, true, false),
+              ]);
+            if (ops.canIndent(x))
+              format.push([
+                "indent",
+                "缩进",
+                () => ops.indent(x, false, false),
+              ]);
+            if (ops.canMoveSibling(x, -1))
+              format.push(["up", "上移", () => ops.moveSibling(x, -1, false)]);
+            if (ops.canMoveSibling(x, 1))
+              format.push([
+                "moveDown",
+                "下移",
+                () => ops.moveSibling(x, 1, false),
+              ]);
             if (!x.kind)
               format.push([
                 "note",
@@ -153,7 +173,36 @@ export function createDialogs(app, ops, blocks) {
         ["trash", "删除", () => ops.removeNodes([x.id])],
       );
     }
-    popup(app.pop, a, opts, breaks);
+    /** @type {[keyof typeof import("../ui/dom.js").paths, string, () => void, boolean?][]} */
+    const quick = isPage
+      ? []
+      : [
+          [
+            "outdent",
+            "减少缩进",
+            () => ops.indent(x, true, false),
+            !ops.canOutdent(x),
+          ],
+          [
+            "indent",
+            "缩进",
+            () => ops.indent(x, false, false),
+            !ops.canIndent(x),
+          ],
+          [
+            "up",
+            "上移",
+            () => ops.moveSibling(x, -1, false),
+            !ops.canMoveSibling(x, -1),
+          ],
+          [
+            "moveDown",
+            "下移",
+            () => ops.moveSibling(x, 1, false),
+            !ops.canMoveSibling(x, 1),
+          ],
+        ];
+    popup(app.pop, a, opts, breaks, quick);
   }
   return { menu, workspace, help, importFile, versions };
 }

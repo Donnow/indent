@@ -17,7 +17,7 @@
 | 修改目标 | 位置 | 边界 |
 | --- | --- | --- |
 | 启动、迁移、全局事件、失败恢复 | frontend/src/app.ts | 组装各模块并管理页面生命周期 |
-| 顶栏、侧栏、导航、搜索、偏好 | frontend/src/shell/ | search 管理查询词与开关，navigation 管理访问记录，views 挂载组件。品牌色板与视觉变量集中在 frontend/src/styles/tokens.css（规范见 [设计规范](design.md) 与 [配色规范](brand/indent/palette.md)），托盘与纸卡布局在 frontend/src/styles/shell.css，开合与焦点验收见 tests/e2e/directory.e2e.js。state 连接编辑会话，仍有共享可变状态，由 frontend/types/ui.d.ts 收窄权限 |
+| 顶栏、侧栏、移动端编辑条、导航、搜索、偏好 | frontend/src/shell/ | search 管理查询词与开关，navigation 管理访问记录，MobileBar 提供窄屏聚焦吸顶工具条与 `visualViewport` 适配，views 挂载组件。品牌色板与视觉变量集中在 frontend/src/styles/tokens.css（规范见 [设计规范](design.md) 与 [配色规范](brand/indent/palette.md)），托盘与纸卡布局在 frontend/src/styles/shell.css，开合、焦点与移动端工具条验收见 tests/e2e/directory.e2e.js 与 tests/e2e/mobile.e2e.js。state 连接编辑会话，仍有共享可变状态，由 frontend/types/ui.d.ts 收窄权限 |
 | 大纲操作、选择、可见节点 | frontend/src/features/outline/ | visibleNodes 只计算可见项和索引，不访问 DOM |
 | 键盘、输入法、内容块、属性与表格 | frontend/src/features/editor/ | properties.ts 管理属性与视图切换，records.ts 负责统一节点表格视图，grid.js 兼容旧版表格块，源码窗口须保留过期草稿 |
 | 设备同步、备份 | frontend/src/features/sync/、backup/ | 前者负责调度与冲突选择，后者负责自动快照、迁移、导入与历史窗口 |

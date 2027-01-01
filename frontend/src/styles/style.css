@@ -312,6 +312,32 @@ h1 {
   max-height: 80vh;
   overflow: auto;
 }
+#pop .pop-quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 2px 2px 7px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--border-divider);
+}
+#pop .pop-quick button {
+  justify-content: center;
+  width: 100%;
+  padding: 6px 0;
+  gap: 0;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  color: var(--ink-primary);
+}
+#pop .pop-quick button:hover {
+  background: var(--surface-hover);
+}
+#pop .pop-quick button span {
+  display: none;
+}
+#pop .pop-quick svg {
+  color: var(--ink-primary);
+}
 #pop button {
   display: flex;
   justify-content: flex-start;
@@ -549,9 +575,16 @@ a {
     width: 28px;
     color: var(--ink-subtle);
   }
+  .bullet {
+    width: 22px;
+  }
   .fold {
-    left: -27px;
-    width: 27px;
+    left: -28px;
+    width: 28px;
+  }
+  .note textarea.edit:focus,
+  .code textarea.edit:focus {
+    font-size: 16px;
   }
   .fold svg {
     background: var(--surface-paper);
@@ -576,7 +609,29 @@ a {
     width: auto;
     padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
-  #pop:not(:has(.cmd)) button {
+  #pop:not(:has(.cmd)) .pop-quick {
+    gap: 6px;
+    padding: 4px 2px 10px;
+    margin-bottom: 6px;
+  }
+  #pop:not(:has(.cmd)) .pop-quick button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 54px;
+    padding: 8px 4px;
+    border-radius: 10px;
+    font-size: 12px;
+  }
+  #pop:not(:has(.cmd)) .pop-quick button span {
+    display: block;
+    line-height: 1.2;
+  }
+  #pop:not(:has(.cmd)) .pop-quick svg {
+    width: 18px;
+    height: 18px;
+  }
+  #pop:not(:has(.cmd)) > button {
     min-height: 43px;
     font-size: 16px;
   }
@@ -801,6 +856,7 @@ dialog.export-dialog {
   body::before,
   aside,
   header,
+  .mobile-bar-host,
   .shade,
   #pop,
   #toast,

@@ -14,6 +14,7 @@ import { el, resize } from "../ui/dom.js";
 import { mountRow } from "../ui/components.tsx";
 import { createHeader } from "./Header.tsx";
 import { createSidebar } from "./Sidebar.tsx";
+import { createMobileBar } from "./MobileBar.tsx";
 import { Row } from "../features/outline/OutlineRow.tsx";
 export function createViews(
   app: ViewState,
@@ -34,9 +35,11 @@ export function createViews(
     setDirectory,
     toggleSearch,
   });
+  const { MobileBar, syncMobileBar } = createMobileBar(app, ops);
   const rowActions = { app, ops, ed, dialogs, go };
   const disposers: (() => void)[] = [];
   let alertHost: HTMLDivElement | null = null;
+  let mobileBarHost: HTMLDivElement | null = null;
   function StorageAlertBanner() {
     const alert = app.indicators.storageAlert;
     const conflict = app.indicators.localConflict;
@@ -141,6 +144,10 @@ export function createViews(
       alertHost.className = "storage-alert-host";
       app.bar.after(alertHost);
       disposers.push(mount(() => <StorageAlertBanner />, alertHost));
+      mobileBarHost = document.createElement("div");
+      mobileBarHost.className = "mobile-bar-host";
+      app.page.parentElement?.after(mobileBarHost);
+      disposers.push(mount(() => <MobileBar />, mobileBarHost));
     }
     app.pop.hidden = true;
     if (app.current !== app.here().id) {
@@ -151,6 +158,7 @@ export function createViews(
     sidebar();
     content();
     header();
+    syncMobileBar();
   }
 
   return {
@@ -163,6 +171,8 @@ export function createViews(
       for (const dispose of disposers.splice(0)) dispose();
       alertHost?.remove();
       alertHost = null;
+      mobileBarHost?.remove();
+      mobileBarHost = null;
     },
   };
 }

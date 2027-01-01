@@ -78,6 +78,7 @@ export type ViewState = Selection &
     | "openLocalConflictDialog"
     | "parent"
     | "pop"
+    | "restore"
     | "search"
     | "recent"
     | "savePreferences"
@@ -86,6 +87,7 @@ export type ViewState = Selection &
     | "indicators"
   > & {
     model: Pick<AppState["model"], "walk" | "stars" | "search">;
+    session?: Pick<AppState["session"], "canUndo" | "canRedo">;
     sync: Pick<AppState["sync"], "panel" | "status">;
   };
 

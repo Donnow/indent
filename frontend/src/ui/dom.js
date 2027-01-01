@@ -23,6 +23,13 @@ export const paths = {
   box: "M4 4h16v16H4z",
   save: "M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6",
   bold: "M6 4h8a4 4 0 0 1 0 8H6zm0 8h9a4 4 0 0 1 0 8H6z",
+  indent: "M4 6h16M11 12h9M11 18h9M4 9l4 3-4 3",
+  outdent: "M4 6h16M11 12h9M11 18h9M8 9l-4 3 4 3",
+  up: "M12 19V5m0 0-5 5m5-5 5 5",
+  moveDown: "M12 5v14m0 0-5-5m5 5 5-5",
+  undo: "M9 7 4 12l5 5M4 12h11a4.5 4.5 0 0 1 0 9h-2",
+  redo: "m15 7 5 5-5 5M20 12H9a4.5 4.5 0 0 0 0 9h2",
+  kbdHide: "M3 6h18v9H3zM7 10h.1M11 10h.1M15 10h.1M9 19l3 3 3-3",
 };
 
 /** @param {keyof typeof paths} k */
@@ -101,12 +108,24 @@ export function dialog(title) {
  * @param {Element} anchor
  * @param {[keyof typeof paths, string, () => void][]} options
  * @param {number[]} breaks
+ * @param {[keyof typeof paths, string, () => void, boolean?][]} [quick]
  */
-export function popup(pop, anchor, options, breaks = []) {
+export function popup(pop, anchor, options, breaks = [], quick = []) {
   const r = anchor.getBoundingClientRect();
   pop.replaceChildren();
   pop.hidden = false;
   pop.scrollTop = 0;
+  if (quick.length) {
+    const bar = el(pop, "div", "pop-quick");
+    for (const [k, label, fn, disabled] of quick) {
+      const b = btn(bar, k, label, () => {
+        pop.hidden = true;
+        fn();
+      });
+      b.disabled = Boolean(disabled);
+      el(b, "span", "", label);
+    }
+  }
   for (const [index, [k, label, fn]] of options.entries()) {
     const b = btn(
       pop,

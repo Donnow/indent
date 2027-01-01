@@ -860,6 +860,8 @@ export function createEditSession(
     flush,
     endGroup,
     endComposition,
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
     interrupt: remote.interrupt,
     reportFault,
   };

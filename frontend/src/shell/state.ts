@@ -325,7 +325,12 @@ export function createAppState(dom: Elements, navigation: Navigation) {
     },
     positions: new Map<string, number>(),
     selection: null as { a: number; b: number } | null,
-    drag: null as number | null,
+    drag: null as {
+      index: number;
+      x: number;
+      y: number;
+      active: boolean;
+    } | null,
     get pending() {
       return indicators.saving().pending;
     },

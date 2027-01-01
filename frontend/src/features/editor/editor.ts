@@ -351,7 +351,8 @@ export function createEditor(
           ops.select(app.selection?.a ?? active, i);
           return;
         }
-        app.drag = i;
+        if (i != null)
+          app.drag = { index: i, x: ev.clientX, y: ev.clientY, active: false };
       };
   }
 

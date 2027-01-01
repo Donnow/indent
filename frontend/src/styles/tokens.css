@@ -31,9 +31,14 @@
   /* 纯白纸卡与浅底表面 */
   --surface-paper: #ffffff;
   --surface-subtle: #f5f7fa;
+  --surface-row-hover: rgba(25, 41, 58, 0.032);
   --surface-row-focus: #f6f8fb;
+  --surface-row-focus-edge: rgba(36, 87, 133, 0.08);
   --surface-hover: #eef1f5;
   --surface-selected: #e8eff6;
+  --surface-selected-refined: rgba(36, 87, 133, 0.085);
+  --surface-selected-edge: rgba(36, 87, 133, 0.18);
+  --surface-control-hover-selected: rgba(25, 41, 58, 0.09);
   --surface-active: #e6eef6;
   --surface-mark: #fff0cc;
   --surface-toast: #19293a;
@@ -52,10 +57,12 @@
   --border-strong: #d5dde6;
   --border-guide: #e2e7ed;
   --border-guide-focus: #7b96b0;
+  --border-guide-selected: rgba(36, 87, 133, 0.22);
   --border-checkbox: #94a1ae;
   --bullet-default: #72808e;
   --bullet-parent: #3c4d5e;
   --bullet-ring: #e3e8ee;
+  --bullet-ring-selected: rgba(36, 87, 133, 0.16);
 
   /* 强调色与语义色 */
   --accent-ink: #245785;
@@ -63,6 +70,7 @@
   --accent-ink-focus: #5a82a8;
   --accent-ink-ring: rgba(36, 87, 133, 0.14);
   --accent-ink-border: rgba(36, 87, 133, 0.3);
+  --drop-line: var(--accent-ink);
   --accent-seal: #f15a39;
   --accent-seal-dark: #ff7654;
   --danger: #b8382c;

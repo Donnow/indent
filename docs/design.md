@@ -94,7 +94,7 @@
 - **洁净正文底部**：正文底部不放置常驻「添加条目」按钮。用户通过节点回车拆分、标题行回车新建首条或侧栏「目录」旁 `+` 新建节点。
 - **层级引导与聚焦反馈**：
   - 桌面缩进步长 `32px`（视觉上限 13 级），移动端 `23px`（视觉上限 6 级）；真实树深度不受视觉上限影响。
-  - 当前聚焦行使用极淡浅墨底（`--surface-row-focus`）并加深左侧纵向引导线（`--border-guide-focus`）；多选节点使用 `--surface-selected`。
+  - 当前聚焦行使用极淡浅墨底（`--surface-row-focus`）配微弱描边（`--surface-row-focus-edge`）与左右呼吸留白；外层祖先引导线始终保持淡灰（`--border-guide`），仅高亮直属父级那一条纵向引导线（`--border-guide-focus`）并沿该父节点的可见子树上下贯通；跨层多选使用低饱和墨青薄层（`--surface-selected-refined`）与柔和描边（`--surface-selected-edge`），并在选区内部保留细腻引导线（`--border-guide-selected`）；拖拽落点指示线统一收敛到 `--drop-line`。
 - **动效与无障碍**：
   - 侧栏滑入滑出与纸卡展开使用统一曲线 `--slide: 235ms cubic-bezier(0.22, 0.75, 0.25, 1)`。
   - 严格响应 `@media (prefers-reduced-motion: reduce)`，关闭过渡与菜单入场动画。

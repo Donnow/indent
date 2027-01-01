@@ -41,9 +41,12 @@
 | --- | --- | --- |
 | 纸面底色 | `--surface-paper` | `#FFFFFF` |
 | 次级底色（代码块、引用、表头） | `--surface-subtle` | `#F5F7FA` |
-| 聚焦行柔光 | `--surface-row-focus` | `#F6F8FB` |
+| 行悬停轻底 | `--surface-row-hover` | `rgba(25, 41, 58, 0.032)` |
+| 聚焦行柔光 / 柔边 | `--surface-row-focus` / `--surface-row-focus-edge` | `#F6F8FB` / `rgba(36, 87, 133, 0.08)` |
 | 按钮悬停 | `--surface-hover` | `#EEF1F5` |
-| 多选节点 / 选中单元格 | `--surface-selected` | `#E8EFF6` |
+| 选中单元格 / 文本选区 | `--surface-selected` | `#E8EFF6` |
+| 大纲多选薄层 / 柔边 | `--surface-selected-refined` / `--surface-selected-edge` | `rgba(36, 87, 133, 0.085)` / `rgba(36, 87, 133, 0.18)` |
+| 选区内控件悬停底色 | `--surface-control-hover-selected` | `rgba(25, 41, 58, 0.09)` |
 | 搜索命中高亮 | `--surface-mark` | `#FFF0CC` |
 | 主标题 / 正墨 | `--ink-primary` | `#19293A` |
 | 正文 | `--ink-body` | `#1F2F40` |
@@ -52,9 +55,10 @@
 | 弱提示 / 箭头 | `--ink-subtle` | `#9AA5B0` |
 | 已完成条目 | `--ink-done` | `#9CA6B0` |
 | 分割线 | `--border-divider` | `#E8ECF1` |
-| 引导线（默认 / 聚焦） | `--border-guide` / `--border-guide-focus` | `#E2E7ED` / `#7B96B0` |
+| 引导线（默认 / 聚焦 / 选区内） | `--border-guide` / `--border-guide-focus` / `--border-guide-selected` | `#E2E7ED` / `#7B96B0` / `rgba(36, 87, 133, 0.22)` |
 | 复选框边框 | `--border-checkbox` | `#94A1AE` |
-| 链接 / 标签靛蓝 | `--accent-ink` | `#245785` |
+| 圆点悬停光圈（默认 / 选区内） | `--bullet-ring` / `--bullet-ring-selected` | `#E3E8EE` / `rgba(36, 87, 133, 0.16)` |
+| 链接 / 标签靛蓝 / 拖拽落点线 | `--accent-ink` / `--drop-line` | `#245785` |
 | 报错 / 危险操作（浅底） | `--danger` | `#B8382C` |
 
 ## 4. 朱红点缀白名单

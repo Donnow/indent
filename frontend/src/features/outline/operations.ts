@@ -9,7 +9,10 @@ import {
 import { formatCjkSpacing } from "../../rendering/typography.ts";
 import type { OutlineNode } from "@indent/shared/domain/outline.d.ts";
 
+const DRAG_SELECT_THRESHOLD_PX = 6;
+
 export function createOperations(app: OperationState) {
+  let activeGuide: { parentId: string; col: number } | null = null;
   function edit(x: OutlineNode, props: Partial<OutlineNode>) {
     app.change("修改节点", ({ patch }) => patch(x.id, props));
     app.render();
@@ -274,6 +277,64 @@ export function createOperations(app: OperationState) {
     return item.d;
   }
 
+  function isDescendantOf(nodeId: string, ancestorId: string): boolean {
+    let cur = app.get(nodeId);
+    while (cur?.p) {
+      if (cur.p === ancestorId) return true;
+      if (cur.p === app.current) return false;
+      cur = app.get(cur.p);
+    }
+    return false;
+  }
+
+  function isActiveGuide(id: string): boolean {
+    return (
+      !!activeGuide &&
+      !app.selection &&
+      isDescendantOf(id, activeGuide.parentId)
+    );
+  }
+
+  function focusedRowIndex(): number | null {
+    if (typeof document === "undefined") return null;
+    const activeEl = document.activeElement;
+    if (!(activeEl instanceof Element) || !app.page?.contains?.(activeEl))
+      return null;
+    const row = activeEl.closest("article .row");
+    if (!(row instanceof HTMLElement) || row.dataset.index == null) return null;
+    return +row.dataset.index;
+  }
+
+  function computeActiveGuide(index: number | null) {
+    if (index == null || app.selection) return null;
+    const item = app.list.items[index];
+    if (!item || item.d <= 0) return null;
+    const node = app.get(item.id);
+    if (!node?.p || node.p === app.current) return null;
+    return { parentId: node.p, col: item.d - 1 };
+  }
+
+  function syncActiveGuide(index: number | null = focusedRowIndex()) {
+    const next = computeActiveGuide(index);
+    if (
+      next?.parentId === activeGuide?.parentId &&
+      next?.col === activeGuide?.col
+    )
+      return;
+    activeGuide = next;
+    const style = app.list.container?.style;
+    if (style) {
+      if (next) style.setProperty("--active-guide-col", String(next.col));
+      else style.removeProperty("--active-guide-col");
+    }
+    for (const [i, row] of app.list.mounted) {
+      const item = app.list.items[i];
+      const active = !!item && isActiveGuide(item.id);
+      if (active) row.dataset.activeGuide = "";
+      else delete row.dataset.activeGuide;
+    }
+  }
+
   function select(a?: number, b?: number) {
     const next =
       a == null
@@ -291,11 +352,15 @@ export function createOperations(app: OperationState) {
       if (part) row.dataset.pick = part;
       else delete row.dataset.pick;
     }
+    syncActiveGuide(next ? null : focusedRowIndex());
     if (app.selection) {
       const row = app.list.mount(app.selection.b);
       row.scrollIntoView({ block: "nearest" });
-      const e = document.activeElement;
-      if (e instanceof HTMLTextAreaElement)
+      const e = typeof document !== "undefined" ? document.activeElement : null;
+      if (
+        typeof HTMLTextAreaElement !== "undefined" &&
+        e instanceof HTMLTextAreaElement
+      )
         e.setSelectionRange(e.selectionStart, e.selectionStart);
     }
   }
@@ -406,6 +471,34 @@ export function createOperations(app: OperationState) {
   }
 
   function bindSelectionEvents(signal: AbortSignal) {
+    app.page.addEventListener(
+      "focusin",
+      (ev) => {
+        const row =
+          ev.target instanceof Element
+            ? ev.target.closest("article .row")
+            : null;
+        syncActiveGuide(
+          row instanceof HTMLElement && row.dataset.index != null
+            ? +row.dataset.index
+            : null,
+        );
+      },
+      { signal },
+    );
+    app.page.addEventListener(
+      "focusout",
+      (ev) => {
+        const next = ev.relatedTarget;
+        if (
+          !(next instanceof Element) ||
+          !app.page.contains(next) ||
+          !next.closest("article .row")
+        )
+          syncActiveGuide(null);
+      },
+      { signal },
+    );
     document.addEventListener(
       "pointerdown",
       (ev) => {
@@ -416,26 +509,32 @@ export function createOperations(app: OperationState) {
     document.addEventListener(
       "pointermove",
       (ev) => {
-        if (app.drag == null || !ev.buttons) return;
+        if (!app.drag || !ev.buttons) return;
+        if (!app.drag.active) {
+          if (Math.abs(ev.clientY - app.drag.y) < DRAG_SELECT_THRESHOLD_PX)
+            return;
+          app.drag.active = true;
+        }
         const target = document
           .elementFromPoint(ev.clientX, ev.clientY)
           ?.closest("article .row");
         const i =
           target instanceof HTMLElement ? target.dataset.index : undefined;
         if (i != null) {
-          if (+i !== app.drag) select(app.drag, +i);
+          if (+i !== app.drag.index) select(app.drag.index, +i);
           else if (app.selection) select();
         }
       },
       { signal },
     );
-    document.addEventListener(
-      "pointerup",
-      () => {
-        app.drag = null;
-      },
-      { signal },
-    );
+    for (const name of ["pointerup", "pointercancel"] as const)
+      document.addEventListener(
+        name,
+        () => {
+          app.drag = null;
+        },
+        { signal },
+      );
     for (const name of ["copy", "cut"] as const)
       document.addEventListener(
         name,
@@ -502,6 +601,8 @@ export function createOperations(app: OperationState) {
     merge,
     duplicate,
     selectionPart,
+    isActiveGuide,
+    syncActiveGuide,
     select,
     deleteSelected,
     batchIndent,

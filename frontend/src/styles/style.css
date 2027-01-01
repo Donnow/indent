@@ -109,7 +109,7 @@ article > .note {
 .row.group[data-index="0"] {
   --group-gap: 0px;
 }
-.row:before {
+.row::before {
   content: "";
   position: absolute;
   right: 100%;
@@ -124,17 +124,28 @@ article > .note {
   );
   pointer-events: none;
 }
-.row:focus-within:before {
-  background: repeating-linear-gradient(
-    to right,
-    transparent 0 9px,
-    var(--border-guide-focus) 9px 10px,
-    transparent 10px var(--step)
-  );
+.row[data-active-guide]:not([data-pick])::before {
+  --ag-x: calc(var(--active-guide-col) * var(--step) + 9px);
+  background:
+    linear-gradient(
+      to right,
+      transparent 0 var(--ag-x),
+      var(--border-guide-focus) var(--ag-x) calc(var(--ag-x) + 1px),
+      transparent calc(var(--ag-x) + 1px)
+    ),
+    repeating-linear-gradient(
+      to right,
+      transparent 0 9px,
+      var(--border-guide) 9px 10px,
+      transparent 10px var(--step)
+    );
+}
+.row:not([data-pick]):hover .body {
+  background: var(--surface-row-hover);
 }
 .row:not([data-pick]):focus-within .body {
   background: var(--surface-row-focus);
-  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--surface-row-focus-edge);
 }
 article > .virtual {
   isolation: isolate;
@@ -147,23 +158,66 @@ article > .virtual {
   position: absolute;
   pointer-events: none;
   z-index: -1;
-  inset: 0 -6px 0 calc(var(--pick-indent) - var(--indent) - 3px);
-  background: var(--surface-selected);
+  inset: 0 -10px 0 calc(var(--pick-indent) - var(--indent) - 8px);
+  background: var(--surface-selected-refined);
+  border-left: 1px solid var(--surface-selected-edge);
+  border-right: 1px solid var(--surface-selected-edge);
 }
 .row:is([data-pick="start"], [data-pick="only"])::after {
-  top: var(--group-gap, 0px);
+  top: calc(var(--group-gap, 0px) - 1px);
+  border-top: 1px solid var(--surface-selected-edge);
   border-top-left-radius: 8px;
   border-top-right-radius: 8px;
 }
 .row:is([data-pick="end"], [data-pick="only"])::after {
+  bottom: -1px;
+  border-bottom: 1px solid var(--surface-selected-edge);
   border-bottom-left-radius: 8px;
   border-bottom-right-radius: 8px;
 }
 .row[data-pick]::before {
-  left: calc(-1 * var(--indent));
-  right: auto;
-  width: var(--pick-indent);
-  --border-guide-focus: var(--border-guide);
+  background:
+    repeating-linear-gradient(
+        to right,
+        transparent 0 9px,
+        var(--border-guide) 9px 10px,
+        transparent 10px var(--step)
+      )
+      0 0 / var(--pick-indent) 100% no-repeat,
+    repeating-linear-gradient(
+        to right,
+        transparent 0 9px,
+        var(--border-guide-selected) 9px 10px,
+        transparent 10px var(--step)
+      )
+      var(--pick-indent) 0 / calc(var(--indent) - var(--pick-indent)) 100%
+      no-repeat;
+}
+.drop-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--group-gap, 0px) - 1px);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--drop-line);
+  pointer-events: none;
+  display: none;
+  z-index: 2;
+}
+.drop-indicator::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--surface-paper);
+  border: 2px solid var(--drop-line);
+}
+.row[data-drop-target="before"] > .drop-indicator {
+  display: block;
 }
 .bullet,
 .fold,
@@ -174,24 +228,37 @@ article > .virtual {
   flex: none;
   color: var(--ink-subtle);
 }
+.bullet,
+.fold,
+.task {
+  margin-top: 1px;
+}
 .bullet {
   border-radius: 50%;
 }
-.bullet:before {
+.bullet::before {
   content: "";
   width: 6px;
   height: 6px;
   background: var(--bullet-default);
   border-radius: 50%;
+  transition: box-shadow 130ms ease;
 }
-.group .bullet:before {
+.group .bullet::before {
   width: 7px;
   height: 7px;
   background: var(--bullet-parent);
 }
-.bullet.closed:before,
-.bullet:hover:before {
+.bullet.closed::before,
+.bullet:is(:hover, :focus-visible)::before {
   box-shadow: 0 0 0 4px var(--bullet-ring);
+}
+.row[data-pick] .bullet::before {
+  background: var(--accent-ink);
+}
+.row[data-pick] .bullet.closed::before,
+.row[data-pick] .bullet:is(:hover, :focus-visible)::before {
+  box-shadow: 0 0 0 4px var(--bullet-ring-selected);
 }
 .bullet:hover {
   background: none;
@@ -201,6 +268,9 @@ article > .virtual {
   position: absolute;
   left: -22px;
   width: 22px;
+  transition:
+    opacity 130ms ease,
+    background-color 130ms ease;
 }
 .fold:hover {
   background: transparent;
@@ -211,13 +281,22 @@ article > .virtual {
   padding: 2px;
   stroke-width: 2;
   border-radius: 50%;
+  transition:
+    background-color 130ms ease,
+    color 130ms ease,
+    transform 130ms ease;
 }
 .fold:is(:hover, :focus-visible) svg {
   background: var(--surface-hover);
+  color: var(--ink-primary);
+}
+.row[data-pick] .fold,
+.row[data-pick] .dots {
   color: var(--ink-secondary);
 }
 .row[data-pick] .fold:is(:hover, :focus-visible) svg {
-  background: var(--bullet-ring);
+  background: var(--surface-control-hover-selected);
+  color: var(--ink-primary);
 }
 .fold.open svg {
   transform: rotate(90deg);
@@ -225,19 +304,44 @@ article > .virtual {
 .dots {
   left: -48px;
   width: 26px;
+  height: 21px;
+  margin-top: 4px;
   opacity: 0;
+  transition:
+    opacity 130ms ease,
+    color 130ms ease;
+}
+.row:not([data-pick]) .dots {
+  background: var(--surface-paper);
+}
+.row:not([data-pick]) .dots:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+  color: var(--ink-primary);
+}
+.row[data-pick] .dots {
+  background: transparent;
+}
+.row[data-pick] .dots:is(:hover, :focus-visible) {
+  background: var(--surface-control-hover-selected);
+  color: var(--ink-primary);
 }
 .dots svg {
   width: 16px;
 }
 .row:hover .dots,
+.row:not([data-pick]):focus-within .dots,
 .dots:focus-visible {
   opacity: 1;
 }
 .body {
   flex: 1;
   min-width: 0;
-  margin-left: 5px;
+  margin-left: 2px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 6px;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
 }
 .edit,
 h1 {
@@ -252,7 +356,7 @@ h1 {
 .note {
   color: var(--ink-muted);
   font-size: 14px;
-  line-height: 1.62;
+  line-height: 22px;
   min-height: 22px;
   margin-top: 2px;
 }
@@ -270,14 +374,42 @@ h1 {
 .task {
   position: relative;
   margin-left: 3px;
+  transition:
+    background-color 130ms ease,
+    color 130ms ease;
 }
-.task:before {
+.task::before {
   content: "";
   position: absolute;
   width: 14px;
   height: 14px;
-  border: 1.25px solid var(--border-checkbox);
-  border-radius: 3px;
+  border: 1.5px solid var(--border-checkbox);
+  border-radius: 3.5px;
+}
+.task:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+  color: var(--ink-primary);
+}
+.task:is(:hover, :focus-visible)::before {
+  border-color: var(--accent-ink);
+}
+.row.done .task::before {
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
+}
+.row.done .task svg {
+  position: relative;
+  color: var(--surface-paper);
+  stroke-width: 2.2;
+}
+.row[data-pick] .task::before {
+  border-color: var(--accent-ink);
+}
+.row[data-pick] .task:is(:hover, :focus-visible) {
+  background: var(--surface-control-hover-selected);
+}
+.row[data-pick]:not(.done) .task:is(:hover, :focus-visible)::before {
+  border-color: var(--ink-primary);
 }
 .task svg {
   width: 13px;
@@ -377,6 +509,14 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   #pop:not([hidden]) {
     animation: none;
+  }
+  .body,
+  .fold,
+  .fold svg,
+  .dots,
+  .bullet::before,
+  .task {
+    transition: none;
   }
 }
 #toast {
@@ -573,7 +713,13 @@ a {
     order: 5;
     opacity: 1;
     width: 28px;
+    height: 27px;
+    margin-top: 1px;
+    background: transparent;
     color: var(--ink-subtle);
+  }
+  .row[data-pick] .dots {
+    color: var(--ink-secondary);
   }
   .bullet {
     width: 22px;

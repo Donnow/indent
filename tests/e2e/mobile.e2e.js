@@ -180,12 +180,26 @@ try {
     "const a = 1;",
   );
 
-  // 320px 超窄屏无横向溢出
+  // 320px 超窄屏下聚焦嵌套节点与跨层多选均零横向溢出，且直属父级引导线正确贯通
   await page.setViewportSize({ width: 320, height: 750 });
+  await page
+    .locator(".row")
+    .filter({ has: page.locator('textarea[data-field="t"]') })
+    .nth(1)
+    .locator('textarea[data-field="t"]')
+    .focus();
+  assert.equal(
+    await page.locator(".row[data-active-guide]").count(),
+    1,
+    "窄屏聚焦缩进节点时应高亮直属父级引导线",
+  );
+  await page.keyboard.press("Shift+ArrowUp");
+  assert.equal(await page.locator(".row[data-pick]").count(), 2);
   assert.equal(
     await page.evaluate(() => document.documentElement.scrollWidth),
     320,
   );
+  await page.keyboard.press("Escape");
 
   // 切换桌面视口后移动端工具条隐藏
   await page.setViewportSize({ width: 1280, height: 800 });

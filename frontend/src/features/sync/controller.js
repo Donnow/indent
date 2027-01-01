@@ -8,7 +8,10 @@ import { createSyncLeader } from "../../infrastructure/tabSync.ts";
 import { cloud, accountId } from "../../infrastructure/account.ts";
 import { showSyncPanel } from "./panel.ts";
 import { same } from "@indent/shared/domain/merge.js";
-import { validate } from "@indent/shared/domain/model.ts";
+import {
+  upgradeLegacyRankNodes,
+  validate,
+} from "@indent/shared/domain/model.ts";
 import {
   compileChangesToOps,
   sameValue,
@@ -20,18 +23,31 @@ function planCloudRebase(localRows, baseMap, delta, choice) {
   const localMap = new Map();
   for (const [id, x] of localRows) localMap.set(id, toStoredNode(x));
 
-  const confirmed = new Map(localMap);
+  const confirmedRaw = new Map(localMap);
   for (const [id, before] of baseMap) {
-    if (before) confirmed.set(id, toStoredNode(before));
-    else confirmed.delete(id);
+    if (before) confirmedRaw.set(id, before);
+    else confirmedRaw.delete(id);
   }
+  const confirmed = new Map(
+    upgradeLegacyRankNodes([...confirmedRaw.values()], {
+      allowMixed: true,
+    }).rows.map((x) => [x.id, toStoredNode(x)]),
+  );
 
   const remoteRaw = new Map(confirmed);
   for (const [id, x] of delta) {
-    if (x) remoteRaw.set(id, x);
-    else remoteRaw.delete(id);
+    if (x) {
+      const existing = confirmed.get(id);
+      if (x.id !== "home" && !x.rank && existing?.rank && x.p === existing.p) {
+        remoteRaw.set(id, { ...x, rank: existing.rank });
+      } else {
+        remoteRaw.set(id, x);
+      }
+    } else remoteRaw.delete(id);
   }
-  const validatedRemote = validate([...remoteRaw.values()]);
+  const validatedRemote = upgradeLegacyRankNodes([...remoteRaw.values()], {
+    allowMixed: true,
+  }).rows;
   const remoteMap = new Map(
     validatedRemote.map((x) => [x.id, toStoredNode(x)]),
   );

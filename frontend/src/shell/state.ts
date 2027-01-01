@@ -19,7 +19,10 @@ import {
   type ExternalUpdate,
 } from "../document/editSession.ts";
 import type { Reset, Previous } from "../document/applyRemote.ts";
-import { validate } from "@indent/shared/domain/model.ts";
+import {
+  upgradeLegacyRankNodes,
+  validate,
+} from "@indent/shared/domain/model.ts";
 import { WindowList } from "../ui/window.ts";
 import { download, el, resize } from "../ui/dom.js";
 import { showConflictDialog } from "../ui/conflictDialog.ts";
@@ -391,9 +394,23 @@ export function createAppState(dom: Elements, navigation: Navigation) {
       app.toast.hidden = true;
     },
     exportJSON(rows?: (OutlineNode | StoredNode)[]) {
-      const payload = (rows ?? app.model.storedRows()).map(toStoredNode);
+      let version = 3;
+      let payload: unknown[];
+      if (rows) {
+        try {
+          payload = upgradeLegacyRankNodes(rows, {
+            allowMixed: true,
+            hasOplog: true,
+          }).rows.map(toStoredNode);
+        } catch {
+          version = 2;
+          payload = rows;
+        }
+      } else {
+        payload = app.model.storedRows();
+      }
       download(
-        JSON.stringify({ version: 3, rows: payload }),
+        JSON.stringify({ version, rows: payload }),
         "大纲-" + Date.now() + ".json",
       );
     },

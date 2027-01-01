@@ -1,4 +1,7 @@
-import { validate } from "@indent/shared/domain/model.ts";
+import {
+  upgradeLegacyRankNodes,
+  validate,
+} from "@indent/shared/domain/model.ts";
 import {
   compileChangesToOps,
   toStoredNode,
@@ -515,38 +518,201 @@ export async function openStore(name = "wf-outline-1212", options = {}) {
     await finished(tx);
   }
 
-  async function load() {
-    const tx = db.transaction(["meta", "nodes"]);
-    const meta = tx.objectStore("meta");
-    const [rev, rows, metaInstanceId, metaOwner, metaEpoch] = await Promise.all(
-      [
-        result(meta.get("rev")),
-        result(tx.objectStore("nodes").getAll()),
-        result(meta.get("instanceId")),
-        result(meta.get("owner")),
-        result(meta.get("epoch")),
-      ],
+  function needsNodeMigration(node) {
+    return Boolean(
+      node &&
+      typeof node === "object" &&
+      ("c" in node || (node.id !== "home" && !node.rank)),
     );
-    if (metaOwner && metaOwner !== expectedOwner) {
-      recordDiagnostic("unknown", "load", "owner_mismatch");
-      throw setBlocked(
-        "当前账号与本地数据库不匹配，已停止读取",
-        "unknown",
-        "owner_mismatch",
+  }
+
+  async function persistRankMigration(rawRows, validatedRows, repaired) {
+    const candidateId = instanceId || crypto.randomUUID();
+    const tx = db.transaction(
+      ["nodes", "meta", "outbox", "history"],
+      "readwrite",
+      { durability: "strict" },
+    );
+    const nodesStore = tx.objectStore("nodes");
+    const metaStore = tx.objectStore("meta");
+    const outboxStore = tx.objectStore("outbox");
+    const historyStore = tx.objectStore("history");
+    const revReq = metaStore.get("rev");
+    const epochReq = metaStore.get("epoch");
+    const idReq = metaStore.get("instanceId");
+    const ownerReq = metaStore.get("owner");
+    const outboxKeysReq = outboxStore.getAllKeys();
+    const outboxValsReq = outboxStore.getAll();
+    const histKeysReq = historyStore.getAllKeys();
+    const histValsReq = historyStore.getAll();
+    let raced = false;
+
+    histValsReq.onsuccess = () => {
+      if (
+        blocked ||
+        (revReq.result || 0) !== revision ||
+        (epochReq.result || 0) !== epoch
+      ) {
+        raced = true;
+        tx.abort();
+        return;
+      }
+      if (ownerReq.result && ownerReq.result !== expectedOwner) {
+        tx.abort();
+        return;
+      }
+      if (repaired) {
+        metaStore.put(rawRows, "pre-rank-migration-" + revision);
+      }
+      const storedById = new Map();
+      for (const x of validatedRows) {
+        const stored = toStoredNode(x);
+        storedById.set(stored.id, stored);
+        nodesStore.put(stored, stored.id);
+      }
+      const resolvedId =
+        typeof idReq.result === "string" && idReq.result
+          ? idReq.result
+          : candidateId;
+      instanceId = resolvedId;
+      if (!idReq.result) metaStore.put(resolvedId, "instanceId");
+      if (!ownerReq.result) metaStore.put(expectedOwner, "owner");
+
+      const outboxKeys = outboxKeysReq.result;
+      const outboxVals = outboxValsReq.result;
+      const hasLegacyOutbox = outboxVals.some(
+        (batch) =>
+          Array.isArray(batch) &&
+          batch.some(([, node]) => needsNodeMigration(node)),
       );
+      if (hasLegacyOutbox) {
+        const cur = new Map(rawRows.map((r) => [r.id, r]));
+        for (let i = outboxVals.length - 1; i >= 0; i--) {
+          const batch = outboxVals[i];
+          if (!Array.isArray(batch)) continue;
+          for (const [id, before] of batch) {
+            if (before) cur.set(id, before);
+            else cur.delete(id);
+          }
+          let normMap = null;
+          try {
+            const res = upgradeLegacyRankNodes([...cur.values()], {
+              allowMixed: true,
+              hasOplog: true,
+            });
+            normMap = new Map(res.rows.map((r) => [r.id, toStoredNode(r)]));
+          } catch {}
+          const nextBatch = batch.map(([id, before]) => {
+            if (!before) return [id, null];
+            const normalized = normMap?.get(id);
+            if (normalized) return [id, normalized];
+            const fallbackRank =
+              id === "home"
+                ? ""
+                : before.rank || storedById.get(id)?.rank || "V";
+            return [id, toStoredNode({ ...before, rank: fallbackRank })];
+          });
+          outboxStore.put(nextBatch, outboxKeys[i]);
+        }
+      }
+
+      const histKeys = histKeysReq.result;
+      const histVals = histValsReq.result;
+      const hasLegacyHistory = histVals.some(
+        (entry) =>
+          Array.isArray(entry?.before) &&
+          entry.before.some(([, node]) => needsNodeMigration(node)),
+      );
+      if (hasLegacyHistory) {
+        const cur = new Map(rawRows.map((r) => [r.id, r]));
+        for (let i = histVals.length - 1; i >= 0; i--) {
+          const entry = histVals[i];
+          if (!Array.isArray(entry?.before)) continue;
+          for (const [id, before] of entry.before) {
+            if (before) cur.set(id, before);
+            else cur.delete(id);
+          }
+          let normMap = null;
+          try {
+            const res = upgradeLegacyRankNodes([...cur.values()], {
+              allowMixed: true,
+              hasOplog: true,
+            });
+            normMap = new Map(res.rows.map((r) => [r.id, toStoredNode(r)]));
+          } catch {
+            break;
+          }
+          const nextBefore = entry.before.map(([id, before]) => [
+            id,
+            before
+              ? (normMap.get(id) ??
+                toStoredNode({
+                  ...before,
+                  rank:
+                    id === "home"
+                      ? ""
+                      : before.rank || storedById.get(id)?.rank || "V",
+                }))
+              : before,
+          ]);
+          historyStore.put({ ...entry, before: nextBefore }, histKeys[i]);
+        }
+      }
+    };
+    try {
+      await finished(tx);
+      return true;
+    } catch (err) {
+      if (raced) return false;
+      throw err;
     }
-    revision = rev || 0;
-    committedRevision = revision;
-    epoch = metaEpoch || 0;
-    if (typeof metaInstanceId === "string" && metaInstanceId)
-      instanceId = metaInstanceId;
-    if (!revision && rows.length) throw Error("数据库缺少版本信息");
-    if (revision) {
-      const validated = validate(rows);
+  }
+
+  async function load() {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const tx = db.transaction(["meta", "nodes", "oplog"]);
+      const meta = tx.objectStore("meta");
+      const [rev, rows, metaInstanceId, metaOwner, metaEpoch, oplogCount] =
+        await Promise.all([
+          result(meta.get("rev")),
+          result(tx.objectStore("nodes").getAll()),
+          result(meta.get("instanceId")),
+          result(meta.get("owner")),
+          result(meta.get("epoch")),
+          result(tx.objectStore("oplog").count()),
+        ]);
+      if (metaOwner && metaOwner !== expectedOwner) {
+        recordDiagnostic("unknown", "load", "owner_mismatch");
+        throw setBlocked(
+          "当前账号与本地数据库不匹配，已停止读取",
+          "unknown",
+          "owner_mismatch",
+        );
+      }
+      revision = rev || 0;
+      committedRevision = revision;
+      epoch = metaEpoch || 0;
+      if (typeof metaInstanceId === "string" && metaInstanceId)
+        instanceId = metaInstanceId;
+      if (!revision && rows.length) throw Error("数据库缺少版本信息");
+      if (!revision) return null;
+
+      const upgraded = upgradeLegacyRankNodes(rows, {
+        allowMixed: true,
+        hasOplog: oplogCount > 0,
+      });
+      if (upgraded.migrated) {
+        const persisted = await persistRankMigration(
+          rows,
+          upgraded.rows,
+          upgraded.repaired,
+        );
+        if (!persisted && attempt === 0) continue;
+      }
       if (!instanceId) await ensureIdentity();
-      return validated;
+      return upgraded.rows;
     }
-    return null;
+    throw Error("本地数据库升级时发生并发变更，请刷新重试");
   }
 
   /**
@@ -1017,7 +1183,10 @@ export async function openStore(name = "wf-outline-1212", options = {}) {
   // separately, and invalidate the inverse log from the old timeline.
   async function recover(key) {
     const snapshot = await read("backup", key);
-    const rows = validate(snapshot.rows).map(toStoredNode);
+    const rows = upgradeLegacyRankNodes(snapshot.rows, {
+      allowMixed: true,
+      hasOplog: true,
+    }).rows.map(toStoredNode);
     await withConnection("recover", async (activeDb) => {
       const tx = activeDb.transaction(
         ["nodes", "meta", "history", "outbox", "oplog"],

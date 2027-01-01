@@ -310,7 +310,218 @@ try {
     await ctx.close();
   }
 
-  console.log("存储连接故障恢复、防空库重建、身份校验与导出验收通过");
+  // 5. 旧版 IDB v3 (c[], 无 rank) 升级后自动落盘为纯 (p, rank)，新增节点刷新不崩，且旧备份导出有效
+  {
+    const ctx = await browser.newContext({ acceptDownloads: true });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e));
+    page.setDefaultTimeout(8000);
+    await page.goto(new URL("/LICENSE.katex.txt", url).href);
+    await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const req = indexedDB.open("wf-outline-1212", 3);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            const nodes = db.createObjectStore("nodes");
+            const rows = [
+              { id: "home", p: null, c: ["n1", "n2"], t: "首页" },
+              { id: "n1", p: "home", c: ["n1a"], t: "第一项" },
+              { id: "n1a", p: "n1", c: [], t: "子项" },
+              { id: "n2", p: "home", c: [], t: "第二项" },
+            ];
+            for (const x of rows) nodes.put(x, x.id);
+            db.createObjectStore("meta").put(12, "rev");
+            db.createObjectStore("history").put(
+              {
+                label: "旧编辑",
+                time: Date.now() - 1000,
+                before: [["n2", { id: "n2", p: "home", c: [], t: "旧二" }]],
+              },
+              12,
+            );
+            db.createObjectStore("backup").put({ time: Date.now(), rows }, 12);
+            db.createObjectStore("outbox");
+          };
+          req.onsuccess = () => {
+            req.result.close();
+            resolve(undefined);
+          };
+          req.onerror = () => reject(req.error);
+        }),
+    );
+
+    await page.goto(url);
+    await waitSaved(page);
+
+    // 验证 load() 已立即将 IndexedDB nodes 全部迁为纯 (p, rank) 且无残留 c[]
+    const migratedNodes = await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const req = indexedDB.open("wf-outline-1212", 4);
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction(["nodes", "history"]);
+            const nReq = tx.objectStore("nodes").getAll();
+            const hReq = tx.objectStore("history").get(12);
+            tx.oncomplete = () => {
+              db.close();
+              resolve({ nodes: nReq.result, hist: hReq.result });
+            };
+            tx.onabort = () => reject(tx.error);
+          };
+          req.onerror = () => reject(req.error);
+        }),
+    );
+    assert.equal(migratedNodes.nodes.length, 4);
+    for (const node of migratedNodes.nodes) {
+      assert.equal("c" in node, false, "迁移后节点不应再保留 c[]");
+      assert.equal(typeof node.rank, "string");
+      if (node.id !== "home") assert.ok(node.rank.length > 0);
+    }
+    assert.equal("c" in migratedNodes.hist.before[0][1], false);
+    assert.ok(migratedNodes.hist.before[0][1].rank.length > 0);
+
+    // 新增子节点 + 改写父节点 + 刷新：不得触发「节点格式或父子关系异常」
+    const firstRow = page.locator(".row textarea[data-field=t]").first();
+    await firstRow.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("新增子项");
+    await waitSaved(page);
+    await page.reload();
+    await waitSaved(page);
+    const values = await page
+      .locator(".row textarea[data-field=t]")
+      .evaluateAll((els) => els.map((e) => e.value));
+    assert.deepEqual(values, ["第一项", "新增子项", "子项", "第二项"]);
+
+    // 验证从历史窗口导出旧版 v2 备份时自动补齐合法 rank（不再产生空 rank）
+    await page.click("#status");
+    const [backupDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page
+        .locator("dialog .version button")
+        .filter({ hasText: "导出" })
+        .click(),
+    ]);
+    const exportedBackup = await readDownloadJson(backupDownload);
+    assert.equal(exportedBackup.version, 3);
+    for (const row of exportedBackup.rows) {
+      assert.equal("c" in row, false);
+      if (row.id !== "home")
+        assert.ok(row.rank.length > 0, "导出的旧备份非根节点必须有合法 rank");
+    }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+
+  // 6. 已受损的 v3->v4 混写 IndexedDB（复现「节点格式或父子关系异常」）：重启自动无损自愈
+  {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e));
+    page.setDefaultTimeout(8000);
+    await page.goto(new URL("/LICENSE.katex.txt", url).href);
+    await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const req = indexedDB.open("wf-outline-1212", 4);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            for (const s of [
+              "nodes",
+              "meta",
+              "history",
+              "backup",
+              "outbox",
+              "oplog",
+            ]) {
+              if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
+            }
+          };
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction(["nodes", "meta", "oplog"], "readwrite");
+            const nodes = tx.objectStore("nodes");
+            // 复现混写状态：home 仍保留过期 c[]，n1 已被 v4 写为无 c[]，n1a 仍无 rank，d 为 v4 新增节点
+            const mixed = [
+              { id: "home", p: null, c: ["n1", "n2", "gone"], t: "首页" },
+              { id: "n1", p: "home", rank: "F", t: "第一项已改" },
+              { id: "n1a", p: "n1", c: [], t: "未改动子项" },
+              { id: "n2", p: "home", c: [], t: "第二项" },
+              { id: "d", p: "home", rank: "N", t: "中间新增项" },
+            ];
+            for (const x of mixed) nodes.put(x, x.id);
+            tx.objectStore("meta").put(269, "rev");
+            tx.objectStore("oplog").put(
+              {
+                seq: 269,
+                txId: "t1",
+                source: "local",
+                label: "输入",
+                time: Date.now(),
+                ops: [],
+              },
+              269,
+            );
+            tx.oncomplete = () => {
+              db.close();
+              resolve(undefined);
+            };
+            tx.onabort = () => reject(tx.error);
+          };
+          req.onerror = () => reject(req.error);
+        }),
+    );
+
+    await page.goto(url);
+    await waitSaved(page);
+    const values = await page
+      .locator(".row textarea[data-field=t]")
+      .evaluateAll((els) => els.map((e) => e.value));
+    assert.deepEqual(values, [
+      "第一项已改",
+      "未改动子项",
+      "中间新增项",
+      "第二项",
+    ]);
+
+    const archivePresent = await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const req = indexedDB.open("wf-outline-1212", 4);
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction(["meta", "nodes"]);
+            const mReq = tx.objectStore("meta").get("pre-rank-migration-269");
+            const nReq = tx.objectStore("nodes").getAll();
+            tx.oncomplete = () => {
+              db.close();
+              resolve({
+                archived:
+                  Array.isArray(mReq.result) && mReq.result.length === 5,
+                clean: nReq.result.every(
+                  (x) => !("c" in x) && typeof x.rank === "string",
+                ),
+              });
+            };
+            tx.onabort = () => reject(tx.error);
+          };
+          req.onerror = () => reject(req.error);
+        }),
+    );
+    assert.deepEqual(archivePresent, { archived: true, clean: true });
+
+    await page.reload();
+    await waitSaved(page);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+
+  console.log("存储连接故障恢复、防空库重建、身份校验、旧库升格与导出验收通过");
 } finally {
   await browser.close();
 }

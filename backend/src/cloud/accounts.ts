@@ -47,6 +47,12 @@ const action = z.discriminatedUnion("action", [
     root: z.string().min(1).max(256),
     days: z.number().int().min(1).max(90),
   }),
+  z.object({ action: z.literal("rename_grant"), id: z.uuid(), label }),
+  z.object({
+    action: z.literal("renew_grant"),
+    id: z.uuid(),
+    days: z.number().int().min(1).max(90),
+  }),
   z.object({ action: z.literal("remove"), id: z.uuid() }),
 ]);
 const cookie = "__Host-indent";
@@ -186,23 +192,59 @@ export async function userRequest(
           .first())
       )
         return reject();
+      const id = crypto.randomUUID();
       const token = crypto.randomUUID() + crypto.randomUUID();
+      const expires = now + cmd.days * 86400000;
       await db.batch([
         db
           .prepare(
             "INSERT INTO grants(id,owner,digest,label,root,expires,login) VALUES(?,?,?,?,?,?,?)",
           )
           .bind(
-            crypto.randomUUID(),
+            id,
             owner,
             await hash(token),
             cmd.label,
             cmd.root,
-            now + cmd.days * 86400000,
+            expires,
             session.login,
           ),
       ]);
-      return respond({ token });
+      return respond({ id, token, expires });
+    }
+    case "rename_grant": {
+      const updated = await db
+        .prepare(
+          "UPDATE grants SET label=? WHERE owner=? AND login=? AND id=? AND expires>? RETURNING id,label",
+        )
+        .bind(cmd.label, owner, session.login, cmd.id, now)
+        .first();
+      if (!updated) return reject(404, "授权不存在或已失效");
+      return respond({ ok: true, id: updated.id, label: updated.label });
+    }
+    case "renew_grant": {
+      if (!aiEnabled) return reject(403, "云端 AI 只读入口未启用");
+      const existing = await db
+        .prepare(
+          "SELECT id,expires FROM grants WHERE owner=? AND login=? AND id=? AND expires>?",
+        )
+        .bind(owner, session.login, cmd.id, now)
+        .first();
+      if (!existing || typeof existing.expires !== "number")
+        return reject(404, "授权不存在或已失效");
+      const maxExpires = now + 90 * 86400000;
+      const nextExpires = Math.min(
+        Math.max(existing.expires, now) + cmd.days * 86400000,
+        maxExpires,
+      );
+      const updated = await db
+        .prepare(
+          "UPDATE grants SET expires=? WHERE owner=? AND login=? AND id=? AND expires>? RETURNING id,expires",
+        )
+        .bind(nextExpires, owner, session.login, cmd.id, now)
+        .first();
+      if (!updated) return reject(404, "授权不存在或已失效");
+      return respond({ ok: true, id: updated.id, expires: updated.expires });
     }
     case "remove":
       await db.batch([
@@ -221,11 +263,19 @@ export async function aiRequest(
   request: Request,
   body: unknown,
 ) {
-  if (env.AI_ENABLED !== "true") return reject(401);
+  if (env.AI_ENABLED !== "true")
+    return Response.json(
+      { error: "云端 AI 只读入口未启用", code: "ai_disabled" },
+      { status: 401 },
+    );
   const token = request.headers
     .get("Authorization")
     ?.match(/^Bearer ([a-f0-9-]{72})$/)?.[1];
-  if (!token) return reject(401);
+  if (!token)
+    return Response.json(
+      { error: "缺少有效的 AI 授权令牌", code: "invalid_token" },
+      { status: 401 },
+    );
   const grant = await db
     .prepare(
       "SELECT g.id,g.owner,g.root FROM grants g JOIN accounts a ON a.id=g.owner WHERE a.enabled=1 AND g.login=a.auth_version AND g.digest=? AND g.expires>?",
@@ -238,16 +288,37 @@ export async function aiRequest(
     !grant.root ||
     grant.root === "home"
   )
-    return reject(401);
+    return Response.json(
+      {
+        error: "授权令牌无效、已撤销、已过期或账号凭据已更新",
+        code: "unauthorized",
+      },
+      { status: 401 },
+    );
   const rpc = z
     .object({
       jsonrpc: z.literal("2.0"),
-      id: z.union([z.string(), z.number()]).optional(),
-      method: z.string(),
+      id: z.union([z.string(), z.number(), z.null()]).optional(),
+      method: z.string().min(1),
       params: z.record(z.string(), z.unknown()).optional(),
     })
     .safeParse(body);
-  if (!rpc.success) return reject(400);
+  if (!rpc.success) {
+    return Response.json(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: {
+          code: body === null ? -32700 : -32600,
+          message:
+            body === null
+              ? "请求体不是合法的 JSON"
+              : "无效的 JSON-RPC 2.0 请求",
+        },
+      },
+      { status: 400 },
+    );
+  }
   const repo = syncRepository(db, grant.owner);
   const result = await handleMcpRequest(
     createAiReader(
@@ -264,5 +335,5 @@ export async function aiRequest(
       .prepare("UPDATE grants SET used=? WHERE id=?")
       .bind(Date.now(), grant.id),
   ]);
-  return result ? respond(result) : new Response(null, { status: 204 });
+  return result ? respond(result) : new Response(null, { status: 202 });
 }

@@ -10,6 +10,7 @@ import {
   trustedOffline,
 } from "../infrastructure/account.ts";
 import { editPassword, userPanel } from "./users.ts";
+import { createAiAuthState, renderAiAuthSection } from "./aiAuth.ts";
 import { dialog, el } from "../ui/dom.js";
 import type { AppState } from "../../types/ui.d.ts";
 type AccountState = Pick<
@@ -23,6 +24,7 @@ type AccountState = Pick<
   | "failure"
   | "pending"
   | "ime"
+  | "message"
   | "exportJSON"
 >;
 const lockKey = "indent-locked";
@@ -282,20 +284,27 @@ export function accountPanel(app: AccountState) {
   d.classList.add("account-panel");
   const hint = el(d, "p", "small");
   const list = el(d, "section", "");
+  const aiState = createAiAuthState();
+  d.addEventListener("close", () => {
+    aiState.fresh = null;
+  });
+  async function runBusy(fn: () => Promise<unknown>) {
+    if (d.inert) return;
+    d.inert = true;
+    const block = (e: Event) => e.preventDefault();
+    d.addEventListener("cancel", block);
+    try {
+      await fn();
+    } catch (err) {
+      hint.textContent = err instanceof Error ? err.message : String(err);
+    } finally {
+      d.inert = false;
+      d.removeEventListener("cancel", block);
+    }
+  }
   function button(name: string, fn: () => Promise<unknown>) {
-    el(list, "button", "option", name, async () => {
-      if (d.inert) return;
-      d.inert = true;
-      const block = (e: Event) => e.preventDefault();
-      d.addEventListener("cancel", block);
-      try {
-        await fn();
-      } catch (err) {
-        hint.textContent = err.message;
-      } finally {
-        d.inert = false;
-        d.removeEventListener("cancel", block);
-      }
+    el(list, "button", "option", name, () => {
+      void runBusy(fn);
     });
   }
   async function render() {
@@ -357,65 +366,23 @@ export function accountPanel(app: AccountState) {
             }
           });
       }
-      el(list, "h4", "", "AI 只读授权");
-      for (const grant of me.grants) {
-        el(
-          list,
-          "p",
-          "small",
-          grant.label +
-            " · " +
-            (app.get(grant.root)?.t || "节点不可用") +
-            " · " +
-            new Date(grant.expires).toLocaleDateString() +
-            " 到期 · " +
-            (grant.used
-              ? new Date(grant.used).toLocaleString() + " 访问"
-              : "未使用"),
-        );
-        button("撤销授权", async () => {
-          await accountRequest("remove", { id: grant.id });
-          await render();
+      const aiHost = el(list, "div", "ai-host");
+      const paintAi = () => {
+        aiHost.replaceChildren();
+        renderAiAuthSection(aiHost, {
+          me,
+          state: aiState,
+          currentId: app.current,
+          get: (id) => app.get(id),
+          notify: (text) => app.message(text),
+          refresh: render,
+          runBusy,
+          repaint: paintAi,
         });
-      }
-      if (!me.aiEnabled || app.current === "home") {
-        el(
-          list,
-          "p",
-          "small",
-          me.aiEnabled
-            ? "进入要授权的子页面后再打开账号设置。"
-            : "云端 AI 入口未启用。",
-        );
-        return;
-      }
-      const root = app.current;
-      const label = el(list, "input", "sync-input");
-      label.placeholder = "应用名称";
-      label.maxLength = 64;
-      const duration = el(list, "select", "sync-input");
-      for (const days of [7, 30, 90])
-        el(duration, "option", "", days + " 天").value = String(days);
-      button("授权读取「" + app.here().t + "」及全部子项", async () => {
-        if (!label.value.trim()) throw Error("请填写应用名称");
-        if (
-          !confirm("此授权包含该分支的备注、折叠内容和未来新增的子项。继续吗？")
-        )
-          return;
-        const { token } = await accountRequest<{ token: string }>("grant", {
-          root,
-          label: label.value,
-          days: Number(duration.value),
-        });
-        await render();
-        el(list, "p", "small", "只显示一次，请妥善保存令牌");
-        const output = el(list, "input", "sync-input");
-        output.readOnly = true;
-        output.value = token;
-        output.select();
-      });
+      };
+      paintAi();
     } catch (err) {
-      hint.textContent = err.message;
+      hint.textContent = err instanceof Error ? err.message : String(err);
     }
   }
   void render();

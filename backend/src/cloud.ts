@@ -17,13 +17,32 @@ async function route(request: Request, env: Bindings) {
       new Request(request.url, { method: request.method }),
     );
   }
-  if (
-    request.method !== "POST" ||
-    request.headers.get("Content-Type")?.split(";")[0] !== "application/json"
-  )
-    return reject(405);
-  if (url.pathname === "/api/ai")
+  const contentType = request.headers
+    .get("Content-Type")
+    ?.split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (url.pathname === "/api/ai") {
+    if (request.method !== "POST") {
+      return new Response(
+        JSON.stringify({
+          error: "仅支持 POST /api/ai（Streamable HTTP JSON-RPC 2.0）",
+        }),
+        {
+          status: 405,
+          headers: {
+            "Content-Type": "application/json",
+            Allow: "POST",
+          },
+        },
+      );
+    }
+    if (contentType !== "application/json")
+      return reject(415, "请使用 Content-Type: application/json");
     return aiRequest(env.DB, env, request, await readJsonBody(request, 65536));
+  }
+  if (request.method !== "POST" || contentType !== "application/json")
+    return reject(405);
   if (
     request.headers.get("Origin") !== env.APP_ORIGIN ||
     !["/api/account", "/api/sync"].includes(url.pathname)

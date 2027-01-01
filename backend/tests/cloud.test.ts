@@ -436,3 +436,162 @@ it("rejects anonymous sync before consuming a large request", async () => {
   expect((await cloud(req, env)).status).toBe(401);
   expect(req.bodyUsed).toBe(false);
 });
+
+it("supports AI grant rename, capped renewal, Streamable HTTP checks and JSON-RPC id:null/ping", async () => {
+  const a = await login(passA);
+  const b = await login(passB);
+  await a.sync(push(a.id, "allowed branch"));
+
+  const issued = await (
+    await a.request({
+      action: "grant",
+      label: "Cursor 初始名",
+      days: 7,
+      root: "branch",
+    })
+  ).json();
+  expect(issued.id).toBeTruthy();
+  expect(issued.token).toHaveLength(72);
+  expect(typeof issued.expires).toBe("number");
+
+  // 跨账号重命名与续期必须拒绝
+  expect(
+    (
+      await b.request({
+        action: "rename_grant",
+        id: issued.id,
+        label: "stolen",
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await b.request({
+        action: "renew_grant",
+        id: issued.id,
+        days: 30,
+      })
+    ).status,
+  ).toBe(404);
+
+  // 本人重命名与续期生效，且续期封顶 90 天
+  const renamed = await a.request({
+    action: "rename_grant",
+    id: issued.id,
+    label: "Antigravity 工作机",
+  });
+  expect(renamed.status).toBe(200);
+  expect((await renamed.json()).label).toBe("Antigravity 工作机");
+
+  const renewed = await (
+    await a.request({
+      action: "renew_grant",
+      id: issued.id,
+      days: 30,
+    })
+  ).json();
+  expect(renewed.expires).toBeGreaterThan(issued.expires);
+  expect(renewed.expires).toBeLessThanOrEqual(
+    Date.now() + 90 * 86400000 + 5000,
+  );
+
+  const capped = await (
+    await a.request({
+      action: "renew_grant",
+      id: issued.id,
+      days: 90,
+    })
+  ).json();
+  expect(capped.expires).toBeLessThanOrEqual(Date.now() + 90 * 86400000 + 5000);
+
+  // AI 关闭时不允许续期
+  env.AI_ENABLED = "";
+  expect(
+    (
+      await a.request({
+        action: "renew_grant",
+        id: issued.id,
+        days: 7,
+      })
+    ).status,
+  ).toBe(403);
+  env.AI_ENABLED = "true";
+
+  // /api/ai Streamable HTTP 方法与 Content-Type 校验
+  const getAi = await cloud(
+    new Request(origin + "/api/ai", { method: "GET" }),
+    env,
+  );
+  expect(getAi.status).toBe(405);
+  expect(getAi.headers.get("Allow")).toBe("POST");
+
+  const wrongCt = await cloud(
+    new Request(origin + "/api/ai", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain",
+        Authorization: "Bearer " + issued.token,
+      },
+      body: "{}",
+    }),
+    env,
+  );
+  expect(wrongCt.status).toBe(415);
+
+  const authHeaders = {
+    Authorization: "Bearer " + issued.token,
+    "Content-Type": "application/json; charset=utf-8",
+  };
+
+  // 支持 id: null、ping、2025-03-26 协议协商与 202 通知
+  const pingRes = await call(
+    { jsonrpc: "2.0", id: null, method: "ping" },
+    "/api/ai",
+    authHeaders,
+  );
+  expect(pingRes.status).toBe(200);
+  expect(await pingRes.json()).toEqual({
+    jsonrpc: "2.0",
+    id: null,
+    result: {},
+  });
+
+  const initRes = await call(
+    {
+      jsonrpc: "2.0",
+      id: "init-1",
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26" },
+    },
+    "/api/ai",
+    authHeaders,
+  );
+  expect((await initRes.json()).result.protocolVersion).toBe("2025-03-26");
+
+  const notifRes = await call(
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    "/api/ai",
+    authHeaders,
+  );
+  expect(notifRes.status).toBe(202);
+
+  // 非法 JSON 与非法 JSON-RPC 返回标准错误码
+  const badJson = await cloud(
+    new Request(origin + "/api/ai", {
+      method: "POST",
+      headers: authHeaders,
+      body: "{bad",
+    }),
+    env,
+  );
+  expect(badJson.status).toBe(400);
+  expect((await badJson.json()).error.code).toBe(-32700);
+
+  const badRpc = await call(
+    { jsonrpc: "1.0", method: "ping" },
+    "/api/ai",
+    authHeaders,
+  );
+  expect(badRpc.status).toBe(400);
+  expect((await badRpc.json()).error.code).toBe(-32600);
+});

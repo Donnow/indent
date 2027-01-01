@@ -63,6 +63,9 @@
   --accent-seal: #f15a39;
   --accent-seal-dark: #ff7654;
   --danger: #b8382c;
+  --danger-bg: rgba(184, 56, 44, 0.07);
+  --success: #1f6b47;
+  --success-bg: rgba(31, 107, 71, 0.08);
 
   /* 阴影与遮罩 */
   --paper-shadow: 0 4px 20px rgba(8, 16, 24, 0.28);

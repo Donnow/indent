@@ -2,6 +2,9 @@
   "name": "@indent/backend",
   "private": true,
   "type": "module",
+  "bin": {
+    "indent-mcp": "./src/node/mcp.ts"
+  },
   "scripts": {
     "start": "node src/node/main.ts",
     "mcp": "node src/node/mcp.ts",

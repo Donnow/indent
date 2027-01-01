@@ -28,7 +28,7 @@
 | 请求处理 | backend/src/app.ts、http/、auth.ts | 鉴权、来源、方法、包体限制、JSON、通知流 |
 | 同步命令 | backend/src/sync/ | schema 校验入站命令并推导类型，route 映射错误，service 判断版本和回执，storage 定义所需能力 |
 | 数据库存取 | backend/src/storage/、backend/schema.sql | SQL、分页、原子写入和按数据库隔离的缓存。表结构暂无迁移版本，改表前需补迁移方案 |
-| 私人账号与设备 | frontend/src/shell/account.ts、shell/users.ts、infrastructure/account.ts | 校验身份后打开对应 IndexedDB。界面负责改密、普通用户管理、退出和设备管理，网络层管理账号标识 |
+| 私人账号与设备 | frontend/src/shell/account.ts、shell/aiAuth.ts、shell/users.ts、infrastructure/account.ts | 校验身份后打开对应 IndexedDB。界面负责改密、普通用户管理、退出、设备管理与 AI 只读授权卡片引导，网络层管理账号标识与 AI 连通诊断 |
 | 私人版 Worker | backend/src/cloud.ts、cloud/、cloud.sql | D1 账号、设备和 AI 授权按版本校验。新库用 cloud.sql，旧私人库按部署说明执行 cloud-accounts-v2.sql |
 | AI 阅读 | backend/src/ai/、node/mcp.ts | 两个入口复用只读工具和子树限制。文件和进程操作仅在 Node |
 | 私人版构建、发布与恢复 | scripts/、.github/workflows/{ci,private}.yml | scripts/admin.mjs 管理初始化和恢复。以 npm run build:cloud 和 npm run test:cloud 额外验收，生产需手动发布 |

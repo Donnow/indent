@@ -17,6 +17,7 @@ const mf = new Miniflare(
     compatibilityDate: "2026-01-01",
     bindings: {
       APP_ORIGIN: origin,
+      AI_ENABLED: "true",
     },
     d1Databases: ["DB"],
     d1Persist: false,
@@ -104,7 +105,15 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   page.on("pageerror", (err) => console.error(err));
-  page.on("dialog", (d) => d.accept());
+  let nextPromptText = null;
+  page.on("dialog", (d) => {
+    if (d.type() === "prompt") {
+      d.accept(nextPromptText ?? d.defaultValue());
+      nextPromptText = null;
+    } else {
+      d.accept();
+    }
+  });
   const click = (text) => page.getByText(text, { exact: true }).click();
   const menu = () => page.locator("aside [title=工作区菜单]").click();
   const row = page.locator("article .row textarea").first();
@@ -181,6 +190,80 @@ try {
   await click("连接我的云端笔记");
   await page.getByText("已同步", { exact: true }).first().waitFor();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+
+  // Verify AI read-only grant issuance, snippet switching, live connection test, rename, renew and revoke.
+  await page.locator("article .row .bullet").first().click();
+  await page.locator("article .title").waitFor();
+  await menu();
+  await click("账号与设备");
+  const aiDialog = page.locator("dialog.account-panel[open]").last();
+  await aiDialog.getByText("AI 只读授权（MCP）").waitFor();
+  await aiDialog.getByText("仅只读 · 子树隔离").waitFor();
+  await aiDialog.getByRole("button", { name: "Cursor", exact: true }).click();
+  await aiDialog.getByRole("button", { name: "签发令牌", exact: true }).click();
+  await aiDialog.getByText(/新签发令牌 · Cursor/).waitFor();
+  const tokenBox = aiDialog.getByTestId("ai-fresh-token");
+  const rawToken = (await tokenBox.textContent())?.trim() || "";
+  assert.equal(rawToken.length, 72);
+
+  // Toggle mask, switch clients and transport modes.
+  await aiDialog.getByRole("button", { name: "隐藏", exact: true }).click();
+  assert.match((await tokenBox.textContent()) || "", /•••/);
+  await aiDialog.getByRole("button", { name: "显示", exact: true }).click();
+  assert.equal((await tokenBox.textContent())?.trim(), rawToken);
+  await aiDialog
+    .getByRole("button", { name: "Claude Desktop", exact: true })
+    .first()
+    .click();
+  await aiDialog
+    .locator(".ai-code-snippet")
+    .getByText(/streamable-http/)
+    .waitFor();
+  await aiDialog.getByLabel("MCP 传输方式").selectOption("stdio");
+  await aiDialog
+    .locator(".ai-code-snippet")
+    .getByText(/INDENT_AI_TOKEN/)
+    .waitFor();
+  await aiDialog.getByLabel("MCP 传输方式").selectOption("http");
+
+  // Run real connection test against /api/ai.
+  await aiDialog.getByRole("button", { name: "测试连接", exact: true }).click();
+  await aiDialog
+    .locator(".ai-test-result.ok")
+    .getByText(/protocolVersion: 2025-03-26/)
+    .waitFor();
+
+  // Check mobile viewport layout has no horizontal overflow with AI panel open.
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // Rename, renew, and revoke grant; verify revoked token returns HTTP 401 in live test.
+  nextPromptText = "Cursor 研发本";
+  await aiDialog.getByRole("button", { name: "重命名", exact: true }).click();
+  await aiDialog
+    .locator(".ai-grant-name", { hasText: "Cursor 研发本" })
+    .waitFor();
+  await aiDialog
+    .getByRole("button", { name: "续期 +30天", exact: true })
+    .click();
+  await aiDialog.getByRole("button", { name: "撤销", exact: true }).click();
+  await aiDialog.getByText("暂无已签发的 AI 只读授权。").waitFor();
+
+  await aiDialog.getByRole("button", { name: "测试连接", exact: true }).click();
+  await aiDialog
+    .locator(".ai-test-result.err")
+    .getByText(/HTTP 401/)
+    .waitFor();
+
+  await page.keyboard.press("Escape");
+  await page.locator("#crumb button").first().click();
+  await row.waitFor();
+
   await menu();
   await click("账号与设备");
   await click("允许这台设备离线启动");

@@ -19,7 +19,7 @@ import {
   rebaseHistoryStack,
   rebaseTransactions,
 } from "../domain/rebase.ts";
-import { Outline, validate } from "../domain/model.ts";
+import { Outline, upgradeLegacyRankNodes, validate } from "../domain/model.ts";
 import type { Op, StoredNode, TxBatch } from "../domain/outline.d.ts";
 
 function baseTree(): Map<string, StoredNode> {
@@ -126,6 +126,99 @@ describe("Outline (p, rank) 存储与派生子节点索引", () => {
     assert.equal(edit.ops.length, 1);
     assert.equal(edit.ops[0].type, "text");
     assert.ok(dt < 50, `单节点修改耗时过高: ${dt}ms`);
+  });
+
+  test("upgradeLegacyRankNodes 无损升格旧版 c[] 并自愈混写态，同时拒绝真正损坏的数据", () => {
+    // 1. 纯旧版 v2 (c[], 无 rank)
+    const legacy = [
+      { id: "home", p: null, c: ["a", "b", "c"], t: "首页" },
+      { id: "a", p: "home", c: ["a1"], t: "甲" },
+      { id: "a1", p: "a", c: [], t: "甲子" },
+      { id: "b", p: "home", c: [], t: "乙" },
+      { id: "c", p: "home", c: [], t: "丙" },
+    ];
+    const upgraded = upgradeLegacyRankNodes(legacy, { allowMixed: true });
+    assert.equal(upgraded.migrated, true);
+    assert.equal(upgraded.repaired, false);
+    assert.deepEqual(upgraded.rows.find((r) => r.id === "home")!.c, [
+      "a",
+      "b",
+      "c",
+    ]);
+
+    // 2. 纯 v3 无需再迁移
+    const pureV3 = upgraded.rows.map(toStoredNode);
+    const noop = upgradeLegacyRankNodes(pureV3, { allowMixed: true });
+    assert.equal(noop.migrated, false);
+    assert.equal(noop.repaired, false);
+
+    // 3. 混写态：未改动的父节点保留过期 c[]，同时新增了带 rank 的子节点并删除了旧子节点；
+    //    且另一父节点被 v4 改写剥离 c[]，其未改动子节点仍无 rank
+    const mixed: Record<string, unknown>[] = [
+      { id: "home", p: null, c: ["a", "b", "c"], t: "首页" },
+      { id: "a", p: "home", rank: "F", t: "甲（已改写）" },
+      { id: "a1", p: "a", c: [], t: "甲子（未改动无 rank）" },
+      { id: "b", p: "home", c: [], t: "乙" },
+      { id: "d", p: "home", rank: "N", t: "插在甲乙之间" },
+    ];
+    assert.throws(() => validate(mixed), /节点格式或父子关系异常/);
+    const repaired = upgradeLegacyRankNodes(mixed, { allowMixed: true });
+    assert.equal(repaired.migrated, true);
+    assert.equal(repaired.repaired, true);
+    assert.deepEqual(repaired.rows.find((r) => r.id === "home")!.c, [
+      "a",
+      "d",
+      "b",
+    ]);
+    assert.deepEqual(repaired.rows.find((r) => r.id === "a")!.c, ["a1"]);
+
+    // 4. 仅删除子节点导致的过期 c[]：有 v4 oplog 时可自愈，无 oplog 的纯旧库报错
+    const deleteOnly: Record<string, unknown>[] = [
+      { id: "home", p: null, c: ["a", "b"], t: "首页" },
+      { id: "a", p: "home", c: [], t: "甲" },
+    ];
+    assert.throws(
+      () => upgradeLegacyRankNodes(deleteOnly, { allowMixed: true }),
+      /节点格式或父子关系异常/,
+    );
+    const deleteRepaired = upgradeLegacyRankNodes(deleteOnly, {
+      allowMixed: true,
+      hasOplog: true,
+    });
+    assert.equal(deleteRepaired.repaired, true);
+    assert.deepEqual(deleteRepaired.rows.find((r) => r.id === "home")!.c, [
+      "a",
+    ]);
+
+    // 5. 真正损坏的数据（缺根、断父、成环）即使在混写态也必须拒绝
+    assert.throws(() =>
+      upgradeLegacyRankNodes(
+        [
+          { id: "a", p: "home", rank: "V", t: "无根" },
+          { id: "b", p: "a", c: [], t: "旧子" },
+        ],
+        { allowMixed: true, hasOplog: true },
+      ),
+    );
+    assert.throws(() =>
+      upgradeLegacyRankNodes(
+        [
+          { id: "home", p: null, c: ["a"], t: "首页" },
+          { id: "a", p: "missing", rank: "V", t: "断父" },
+        ],
+        { allowMixed: true, hasOplog: true },
+      ),
+    );
+    assert.throws(() =>
+      upgradeLegacyRankNodes(
+        [
+          { id: "home", p: null, c: [], t: "首页" },
+          { id: "a", p: "b", rank: "V", t: "环A" },
+          { id: "b", p: "a", c: [], t: "环B" },
+        ],
+        { allowMixed: true, hasOplog: true },
+      ),
+    );
   });
 });
 

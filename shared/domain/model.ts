@@ -208,6 +208,99 @@ export function validate(rows: unknown[]): OutlineNode[] {
   return input.map((row) => normalized.get(row.id!)!);
 }
 
+export interface UpgradeLegacyResult {
+  rows: OutlineNode[];
+  migrated: boolean;
+  repaired: boolean;
+}
+
+export function needsRankStorageMigration(rows: unknown[]): boolean {
+  return rows.some((row) => {
+    if (!row || typeof row !== "object") return false;
+    const x = row as Partial<OutlineNode>;
+    return "c" in x || (x.id !== "home" && !x.rank);
+  });
+}
+
+/**
+ * Validates rows and upgrades legacy v2 `(p, c[])` nodes to v3 `(p, rank)`.
+ * When `allowMixed` is true, also losslessly repairs the mixed v3->v4 partial
+ * write state (where some nodes were already written without `c[]` while
+ * untouched siblings/parents still retain legacy `c[]` without `rank`).
+ * Genuine corruption (missing root/parent, cycles, orphans, invalid fields,
+ * duplicate IDs/properties) still throws.
+ */
+export function upgradeLegacyRankNodes(
+  rows: unknown[],
+  options: { allowMixed?: boolean; hasOplog?: boolean } = {},
+): UpgradeLegacyResult {
+  const migrated = needsRankStorageMigration(rows);
+  try {
+    return { rows: validate(rows), migrated, repaired: false };
+  } catch (err) {
+    if (!options.allowMixed || !rows.length) throw err;
+    const input = rows as Partial<OutlineNode>[];
+    let hasLegacyC = false;
+    let hasV4Node = false;
+    const byId = new Map<string, Partial<OutlineNode>>();
+    for (const x of input) {
+      if (!x || typeof x !== "object" || typeof x.id !== "string" || !x.id)
+        throw err;
+      if (byId.has(x.id)) throw err;
+      if (x.c !== undefined && !Array.isArray(x.c)) throw err;
+      byId.set(x.id, x);
+      if (Array.isArray(x.c) && x.rank === undefined) hasLegacyC = true;
+      if (!("c" in x) && typeof x.rank === "string") hasV4Node = true;
+    }
+    if (!hasLegacyC || (!hasV4Node && !options.hasOplog)) throw err;
+
+    // Derive ranks from legacy `c[]` using the exact same `ranksBetween`
+    // distribution that `validate()` produced in memory prior to partial writes.
+    const derivedRanks = new Map<string, string>();
+    for (const x of byId.values()) {
+      if (!Array.isArray(x.c) || !x.c.length) continue;
+      const assigned = ranksBetween(null, null, x.c.length);
+      for (let i = 0; i < x.c.length; i++) {
+        const cid = x.c[i];
+        if (typeof cid !== "string") throw err;
+        const child = byId.get(cid);
+        if (child && child.p === x.id && !child.rank && !derivedRanks.has(cid))
+          derivedRanks.set(cid, assigned[i]);
+      }
+    }
+
+    // Any remaining rankless non-root children (e.g. parent was written in v4
+    // stripping `c[]`, while untouched children still lacked `rank`) receive
+    // deterministic Base-62 ranks under their parent.
+    const missingByParent = new Map<string, string[]>();
+    for (const x of input) {
+      if (x.id === "home" || x.rank !== undefined || derivedRanks.has(x.id!))
+        continue;
+      if (typeof x.p !== "string" || !x.p) throw err;
+      let list = missingByParent.get(x.p);
+      if (!list) {
+        list = [];
+        missingByParent.set(x.p, list);
+      }
+      list.push(x.id!);
+    }
+    for (const ids of missingByParent.values()) {
+      const assigned = ranksBetween(null, null, ids.length);
+      ids.forEach((id, i) => derivedRanks.set(id, assigned[i]));
+    }
+
+    const normalized = input.map((x) => {
+      if (x.id === "home") {
+        return toStoredNode({ ...(x as StoredNode), rank: "" });
+      }
+      const rank =
+        x.rank !== undefined ? x.rank : (derivedRanks.get(x.id!) ?? "");
+      return toStoredNode({ ...(x as StoredNode), rank });
+    });
+    return { rows: validate(normalized), migrated: true, repaired: true };
+  }
+}
+
 const normalizedText = (x: OutlineNode | StoredNode) =>
   (
     asText(x as OutlineNode) +

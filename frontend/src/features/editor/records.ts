@@ -28,6 +28,7 @@ import type {
 } from "../../../types/ui.d.ts";
 import { dialog, el, popup, resize } from "../../ui/dom.js";
 import { inline } from "../../rendering/markdown.js";
+import { validateInlineHeader } from "./properties.ts";
 
 export function createRecords(
   app: EditorState,
@@ -395,7 +396,34 @@ export function createRecords(
         header ? "第" + (j + 1) + "列表头" : "第" + r + "行第" + (j + 1) + "列",
       );
       input.value = header ? col.name : (field(row, col, get)?.t ?? "");
+      const errEl = header ? el(box, "div", "record-head-error") : null;
+      const errId = header ? "head-err-" + crypto.randomUUID().slice(0, 8) : "";
+      if (errEl) {
+        errEl.id = errId;
+        errEl.setAttribute("role", "alert");
+        errEl.hidden = true;
+        errEl.onpointerdown = (e) => {
+          e.preventDefault();
+          input.focus();
+        };
+      }
       let lastName = col.name;
+      let headerErr = "";
+      const setHeaderError = (msg: string) => {
+        headerErr = msg;
+        box.classList.toggle("is-invalid", Boolean(msg));
+        if (errEl) {
+          errEl.textContent = msg ? `${msg}（按 Esc 还原）` : "";
+          errEl.hidden = !msg;
+        }
+        if (msg) {
+          input.setAttribute("aria-invalid", "true");
+          input.setAttribute("aria-describedby", errId);
+        } else {
+          input.removeAttribute("aria-invalid");
+          input.removeAttribute("aria-describedby");
+        }
+      };
       const paint = () => {
         preview.innerHTML = inline(input.value) || "&#8203;";
       };
@@ -442,7 +470,19 @@ export function createRecords(
       let composing = false;
       const update = () => {
         resize(input);
-        if (header || composing || !get(row.id)) return;
+        if (header) {
+          if (!composing && headerErr) {
+            const owner = get(id);
+            const activeCol = owner?.view?.columns[j];
+            if (activeCol?.id === colId && activeCol.name === lastName) {
+              setHeaderError(
+                validateInlineHeader(owner.view.columns, j, input.value),
+              );
+            }
+          }
+          return;
+        }
+        if (composing || !get(row.id)) return;
         const now = get(row.id),
           activeCol = currentCol(),
           v = input.value;
@@ -471,48 +511,53 @@ export function createRecords(
         update();
       });
       input.oninput = update;
-      input.onblur = () => {
-        app.endGroup();
+      const commitHeader = () => {
+        if (!header || !strip.isConnected) return true;
         const owner = get(id),
           activeCol = owner?.view?.columns[j];
-        if (
-          header &&
-          strip.isConnected &&
-          activeCol?.id === colId &&
-          activeCol.name === lastName
-        ) {
-          const name = input.value.trim() || (j ? "" : "名称");
-          if (name !== lastName) {
-            if (
-              !name ||
-              owner.view.columns.some((c, k) => k !== j && c.name === name)
-            ) {
-              input.value = lastName;
-              app.message("列名为空或重复，已恢复原名");
-            } else {
-              app.change("修改列名", (tx) =>
-                renameColumn(tx, owner, j, name, get),
-              );
-              lastName = name;
-              input.value = name;
-              if (j) {
-                for (const rid of get(id).c) {
-                  const a = field(get(rid), activeCol, get);
-                  if (!a) continue;
-                  const btn = app.page
-                    .querySelector(
-                      'textarea[data-node="' +
-                        CSS.escape(a.id) +
-                        '"][data-field="t"]',
-                    )
-                    ?.closest(".with-key")
-                    ?.querySelector(".property-key");
-                  if (btn) btn.textContent = name + "：";
-                }
-              }
+        if (!activeCol || activeCol.id !== colId) return true;
+        if (activeCol.name !== lastName) {
+          if (input.value === lastName) {
+            lastName = activeCol.name;
+            input.value = activeCol.name;
+            setHeaderError("");
+            return true;
+          }
+          setHeaderError("列已在其他位置更新，当前草稿已保留");
+          return false;
+        }
+        const reason = validateInlineHeader(owner.view.columns, j, input.value);
+        if (reason) {
+          setHeaderError(reason);
+          return false;
+        }
+        const name = input.value.trim();
+        setHeaderError("");
+        if (name !== lastName) {
+          app.change("修改列名", (tx) => renameColumn(tx, owner, j, name, get));
+          lastName = name;
+          if (j) {
+            for (const rid of get(id).c) {
+              const a = field(get(rid), activeCol, get);
+              if (!a) continue;
+              const btn = app.page
+                .querySelector(
+                  'textarea[data-node="' +
+                    CSS.escape(a.id) +
+                    '"][data-field="t"]',
+                )
+                ?.closest(".with-key")
+                ?.querySelector(".property-key");
+              if (btn) btn.textContent = name + "：";
             }
           }
         }
+        input.value = name;
+        return true;
+      };
+      input.onblur = () => {
+        app.endGroup();
+        commitHeader();
         paint();
       };
       const multi = () =>
@@ -566,6 +611,14 @@ export function createRecords(
         if (e.isComposing || composing || e.keyCode === 229) return;
         const k = e.key;
         if (k === "Escape") {
+          if (header) {
+            const activeCol = get(id)?.view?.columns[j];
+            if (activeCol?.id === colId) lastName = activeCol.name;
+            input.value = lastName;
+            setHeaderError("");
+            resize(input);
+            paint();
+          }
           choose();
           input.blur();
           return;
@@ -573,6 +626,11 @@ export function createRecords(
         if (k === "Enter" && e.shiftKey && !header) return;
         if (k === "Enter" || k === "Tab") {
           e.preventDefault();
+          if (header) {
+            const ok = commitHeader();
+            paint();
+            if (!ok) return;
+          }
           input.blur();
           if ((e.metaKey || e.ctrlKey) && k === "Enter") {
             blocks.exitBlock(id);

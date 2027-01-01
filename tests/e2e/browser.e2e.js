@@ -158,16 +158,42 @@ try {
   };
   await paste("父节点\n  - [x] 子节点\n  - 子节点二\n末尾");
   assert.equal(await rows.count(), 7);
-  // 反向跨层选择时，背景共享左边界，只有首尾两行保留外侧圆角。
+  // 反向跨层选择时，背景共享左边界、保留 1px 柔边与内部细腻引导线，只有首尾两行保留外侧圆角。
   await rows.nth(5).focus();
+  const focusCheck = await page.evaluate(() => {
+    const all = [...document.querySelectorAll("article .row")];
+    const bodyStyle = getComputedStyle(all[5].querySelector(".body"));
+    const dotsStyle = getComputedStyle(all[5].querySelector(".dots"));
+    return {
+      activeGuideIndices: all
+        .filter((r) => r.hasAttribute("data-active-guide"))
+        .map((r) => Number(r.dataset.index)),
+      guideCol: getComputedStyle(
+        document.querySelector("article .virtual"),
+      ).getPropertyValue("--active-guide-col"),
+      padLeft: parseFloat(bodyStyle.paddingLeft),
+      padRight: parseFloat(bodyStyle.paddingRight),
+      boxShadow: bodyStyle.boxShadow,
+      dotsBg: dotsStyle.backgroundColor,
+    };
+  });
+  assert.deepEqual(focusCheck.activeGuideIndices, [4, 5]);
+  assert.equal(focusCheck.guideCol.trim(), "0");
+  assert.ok(focusCheck.padLeft >= 6 && focusCheck.padRight >= 8);
+  assert.notEqual(focusCheck.boxShadow, "none");
+  assert.equal(focusCheck.dotsBg, "rgb(255, 255, 255)");
+
   await press("Shift+ArrowUp");
   const readSelection = () =>
     page.locator(".row[data-pick]").evaluateAll((nodes) =>
       nodes.map((row) => {
         const bg = getComputedStyle(row, "::after");
+        const guide = getComputedStyle(row, "::before");
         return {
           left: row.getBoundingClientRect().left + parseFloat(bg.left),
           corners: [bg.borderTopLeftRadius, bg.borderBottomLeftRadius],
+          borderLeftWidth: bg.borderLeftWidth,
+          guideWidth: parseFloat(guide.width),
         };
       }),
     );
@@ -191,10 +217,99 @@ try {
       ["0px", "8px"],
     ],
   );
+  // 选区包含 1px 柔边，且子节点 ::before 宽度不被截断，内部纵向引导线继续保留
+  assert.equal(selection[0].borderLeftWidth, "1px");
+  assert.equal(selection[1].guideWidth, indent);
+  assert.equal(selection[2].guideWidth, indent);
+  // 选区内控件对比度与非选区区分开，且单行聚焦引导线在多选期间暂停
+  const selectedUi = await page.evaluate(() => {
+    const picked = [...document.querySelectorAll(".row[data-pick]")];
+    const parentRow = picked[0];
+    const childRow = picked[1];
+    return {
+      activeGuideCount: document.querySelectorAll(".row[data-active-guide]")
+        .length,
+      bulletColor: getComputedStyle(
+        childRow.querySelector(".bullet"),
+        "::before",
+      ).backgroundColor,
+      foldColor: getComputedStyle(parentRow.querySelector(".fold")).color,
+      dotsBg: getComputedStyle(childRow.querySelector(".dots")).backgroundColor,
+      taskBorder: getComputedStyle(childRow.querySelector(".task"), "::before")
+        .borderTopColor,
+    };
+  });
+  assert.equal(selectedUi.activeGuideCount, 0);
+  assert.equal(selectedUi.bulletColor, "rgb(36, 87, 133)");
+  assert.equal(selectedUi.foldColor, "rgb(76, 92, 108)");
+  assert.equal(selectedUi.dotsBg, "rgba(0, 0, 0, 0)");
+  assert.equal(selectedUi.taskBorder, "rgb(36, 87, 133)");
+
   await press("Shift+ArrowDown");
   assert.deepEqual(await readSelection(), children);
   await press("Escape");
   assert.equal(await page.locator(".row[data-pick]").count(), 0);
+  // 退出多选后立即恢复直属父级引导线
+  assert.equal(
+    await page.locator(".row[data-active-guide]").count(),
+    2,
+    "退出多选后应恢复直属父级子树引导线",
+  );
+
+  // 鼠标拖选 6px 纵向防误触阈值：小于 6px 跨越行界不触发选区，达到 6px 触发跨行选区
+  const row0Box = await rows.nth(0).boundingBox();
+  const row1Box = await rows.nth(1).boundingBox();
+  const startY = row0Box.y + row0Box.height - 2;
+  await page.mouse.move(row0Box.x + 20, startY);
+  await page.mouse.down();
+  await page.mouse.move(row0Box.x + 50, startY + 4);
+  assert.equal(await page.locator(".row[data-pick]").count(), 0);
+  await page.mouse.move(row1Box.x + 20, row1Box.y + row1Box.height / 2);
+  assert.equal(await page.locator(".row[data-pick]").count(), 2);
+  await page.mouse.up();
+  await press("Escape");
+
+  // 拖拽落点指示线使用语义化 --drop-line（--accent-ink），不再使用硬编码 #87b8e1
+  const dropStyle = await page.evaluate(() => {
+    const target = document.querySelectorAll("article .row")[1];
+    const dt = new DataTransfer();
+    dt.setData("application/x-outline", "id0");
+    target.dispatchEvent(
+      new DragEvent("dragover", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: dt,
+      }),
+    );
+    const indicator = target.querySelector(".drop-indicator");
+    const result = {
+      attr: target.dataset.dropTarget,
+      inlineShadow: target.style.boxShadow,
+      display: getComputedStyle(indicator).display,
+      bg: getComputedStyle(indicator).backgroundColor,
+    };
+    target.dispatchEvent(new DragEvent("dragleave", { bubbles: true }));
+    return { ...result, clearedAttr: target.dataset.dropTarget };
+  });
+  assert.equal(dropStyle.attr, "before");
+  assert.equal(dropStyle.inlineShadow, "");
+  assert.equal(dropStyle.display, "block");
+  assert.equal(dropStyle.bg, "rgb(36, 87, 133)");
+  assert.equal(dropStyle.clearedAttr, undefined);
+
+  // prefers-reduced-motion: reduce 下行与控件过渡时长归零
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reducedDurations = await page.evaluate(() => {
+    const row = document.querySelector("article .row");
+    return [
+      getComputedStyle(row.querySelector(".body")).transitionDuration,
+      getComputedStyle(row.querySelector(".dots")).transitionDuration,
+      getComputedStyle(row.querySelector(".bullet"), "::before")
+        .transitionDuration,
+    ];
+  });
+  assert.deepEqual(reducedDurations, ["0s", "0s", "0s"]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   // 页面首行按 Shift+ArrowUp 再按 Backspace 不得触发整棵子树删除
   await rows.first().focus();
   await press("End");

@@ -4,7 +4,10 @@ import { Icon, Tool } from "../../ui/components.tsx";
 import type { Editor } from "../../../types/ui.d.ts";
 interface RowProps {
   app: ViewState;
-  ops: Pick<Operations, "selectionPart" | "fold" | "move" | "complete">;
+  ops: Pick<
+    Operations,
+    "selectionPart" | "isActiveGuide" | "fold" | "move" | "complete"
+  >;
   ed: Pick<Editor, "editor">;
   dialogs: Pick<Dialogs, "menu">;
   go: (node: OutlineNode) => void;
@@ -36,9 +39,15 @@ export function Row(props: RowProps) {
           })
         : x.c.length > 0);
   let bullet: HTMLButtonElement;
+  function clearDropTargets() {
+    for (const row of app.page.querySelectorAll<HTMLElement>(
+      "[data-drop-target]",
+    ))
+      delete row.dataset.dropTarget;
+  }
   function drop(e: DragEvent & { currentTarget: HTMLDivElement }) {
     e.preventDefault();
-    e.currentTarget.style.boxShadow = "";
+    delete e.currentTarget.dataset.dropTarget;
     const a = app.get(e.dataTransfer.getData("application/x-outline"));
     if (!a || !app.positions.has(a.id)) return;
     ops.move([a.id], x.p, id);
@@ -47,6 +56,7 @@ export function Row(props: RowProps) {
     <div
       class="row"
       data-pick={ops.selectionPart(index)}
+      data-active-guide={ops.isActiveGuide(id) ? "" : undefined}
       classList={{
         done: x.done,
         group: d === 0 && !!x.bold && x.c.length > 0,
@@ -55,16 +65,20 @@ export function Row(props: RowProps) {
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("application/x-outline")) {
           e.preventDefault();
-          e.currentTarget.style.boxShadow = "inset 0 2px #87b8e1";
+          e.currentTarget.dataset.dropTarget = "before";
         }
       }}
-      onDragLeave={(e) => (e.currentTarget.style.boxShadow = "")}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+          delete e.currentTarget.dataset.dropTarget;
+      }}
       onDrop={drop}
       onContextMenu={(e) => {
         e.preventDefault();
         dialogs.menu(app.get(id), bullet);
       }}
     >
+      <div class="drop-indicator" aria-hidden="true" />
       <Tool
         name="more"
         class="dots"
@@ -91,6 +105,7 @@ export function Row(props: RowProps) {
         title="进入节点"
         draggable={true}
         onDragStart={(e) => e.dataTransfer.setData("application/x-outline", id)}
+        onDragEnd={clearDropTargets}
         onClick={() => go(app.get(id))}
       />
       {x.task && (

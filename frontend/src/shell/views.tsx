@@ -111,6 +111,7 @@ export function createViews(
   }
   function content() {
     app.selection = app.drag = null;
+    ops.syncActiveGuide(null);
     app.page.replaceChildren();
     const x = app.here();
     app.page.classList.toggle(
